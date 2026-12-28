@@ -1,79 +1,63 @@
-// The screenshot scenes behind ?shot=start|play|end. Each one plays the real rules forward from a
-// fresh world for a fixed number of steps, steered by a simple autopilot (look ahead each way the
-// paddle could move, keep clear of blocks, chase the lowest coin when that is safe), so the frame
-// is what a short game really looks like and the same seed always gives the same frame.
-import { FIELD, PLAYER, STEP } from './config.js';
-import { EVENT_OVER, KIND_BLOCK } from './world.js';
-import { SCREEN_OVER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
-
-const START_SECONDS = 5;
-const PLAY_SECONDS = 26;
-const END_LIMIT_SECONDS = 600;
-/**
- * How far ahead, in seconds, the autopilot checks each way it could move: the play scene's pilot
- * looks well ahead and keeps all its lives; the end scene's looks only a moment ahead, so it is
- * caught out once the blocks speed up, as a hurried player is.
- */
-const HORIZON_PLAY = 0.7;
-const HORIZON_END = 0.25;
-const SAMPLE = 1 / 30;
-const DIRECTIONS = [0, -1, 1];
-/** Extra room, each side, it keeps between the paddle and a block. */
-const MARGIN = 10;
-
-/** Seconds until moving in `direction` (-1, 0, 1) runs the paddle into a block; Infinity when it never does. */
-function timeToHit(state, direction, horizon) {
-  const player = state.player;
-  for (let t = SAMPLE; t <= horizon; t += SAMPLE) {
-    const x = Math.min(FIELD.width - player.width, Math.max(0, player.x + direction * PLAYER.speed * t));
-    for (let index = 0; index < state.items.length; index += 1) {
-      const item = state.items[index];
-      if (!item.active || item.kind !== KIND_BLOCK) continue;
-      const y = item.y + item.speed * t;
-      if (y + item.height > player.y && y < player.y + player.height && item.x < x + player.width + MARGIN && item.x + item.width > x - MARGIN) return t;
-    }
+// Frozen editorial scenarios use real match objects, physics, stone renderer and sweep histories.
+import { createMatch, release, advanceMatch } from './match.js';
+import { createStone } from './ice-physics.js';
+import { defaultShot } from './delivery.js';
+import { scoreEnd, nextHammer } from './curling-rules.js';
+import { createRandom } from './random.js';
+export function stageShot(app, name, seed) {
+  const random = createRandom(seed);
+  const m = createMatch({ ends: 6, hammer: 0 });
+  m.end = 3; m.totals = [2, 3];
+  m.history = [{ end: 1, hammer: 0, team: 1, points: 3, nextHammer: 0 }, { end: 2, hammer: 0, team: 0, points: 2, nextHammer: 1 }];
+  m.hammer = 1; m.current = 0;
+  let placements = [[0, .13, 38.32], [1, -.34, 38.58], [0, .66, 38.02], [1, -.72, 37.82],
+    [0, .89, 39.18], [1, -1.13, 38.86], [0, .4, 35.3], [1, -.09, 34.1]];
+  if (name === 'start') {
+    m.end = 1; m.hammer = 0; m.current = 1; m.history = []; m.totals = [0, 0];
+    placements = [[0, .35, 38.12], [1, -.3, 38.58], [0, .65, 35.5], [1, -.4, 34.2]];
+  } else if (name === 'house') {
+    placements.push([0, 1.3, 37.5], [1, -.15, 39.45], [0, -1.25, 36.4], [1, 1.4, 39.3], [0, -1.65, 38.1], [1, -1.5, 39.6]);
+  } else if (name === 'end') {
+    // Sixteen distinct, legally separated stones; Foxes steal two against the Herons' hammer.
+    placements = [[0, .12, 38.34], [0, .46, 38.55], [1, -.72, 38.5], [1, -.38, 37.54],
+      [0, .93, 38.16], [1, -.98, 39.1], [0, .5, 39.55], [1, -1.6, 38.65],
+      [0, 1.45, 37.6], [1, -1.35, 36.7], [0, .52, 35.65], [1, -.28, 34.65],
+      [0, 1.3, 39.7], [1, -1.42, 40.05], [0, 1.8, 35.8], [1, -1.78, 33.3]];
   }
-  return Infinity;
+  const numbers = [0, 0];
+  for (const [team, x, y] of placements) {
+    const stone = createStone(m.nextId++, team, ++numbers[team], x, y);
+    stone.angle = random() * Math.PI * 2; stone.crossedHog = true; m.stones.push(stone);
+  }
+  m.used = [...numbers]; m.delivered = placements.length;
+  app.match = m; app.aim = { ...defaultShot(), aimX: -.94, weight: 38.7, call: 'Draw around the corner guard' };
+  app.settings.ends = 6; app.time = 22; app.screen = 'game'; app.measure = false;
+  app.effects.clear();
+  // Resting fixtures still retain a physically integrated brush history, not a drawn fake curve.
+  const rolling = name === 'play' || name === 'start';
+  traceBrushDelivery(rolling ? m : createMatch(), app, rolling ? 36.65 : 37.4);
+  app.sweeping = rolling;
+  if (name === 'play') { m.message = 'Called shot: draw around the corner guard. Hold SPACE to keep brushing.'; return; }
+  if (name === 'start') { app.screen = 'start'; return; }
+  if (name === 'house') {
+    m.phase = 'aim';
+    app.aim = { ...defaultShot(), aimX: -.34, aimY: 38.58, weight: 51, spin: -1, kind: 'hit', call: 'Takeout through the port' };
+    m.message = 'Two stones left. The button belongs to the Foxes — for now.'; app.measure = true;
+  } else {
+    m.phase = 'end';
+    m.summary = scoreEnd(m.stones);
+    if (m.summary.team !== null) m.totals[m.summary.team] += m.summary.points;
+    m.history.push({ end: 3, hammer: m.hammer, team: m.summary.team, points: m.summary.points, nextHammer: nextHammer(m.hammer, m.summary) });
+    app.measure = true;
+  }
 }
-
-/** Of the safe ways to move, the one toward the lowest coin (or the centre); else the one that is hit last. */
-function autopilot(state, horizon) {
-  const player = state.player;
-  let coin = null;
-  for (let index = 0; index < state.items.length; index += 1) {
-    const item = state.items[index];
-    if (item.active && item.kind !== KIND_BLOCK && (coin === null || item.y > coin.y)) coin = item;
+function traceBrushDelivery(m, app, stopY) {
+  release(m, app.aim);
+  for (let i = 0; i < 5000 && m.phase === 'rolling'; i++) {
+    const s = m.stones.find(stone => stone.id === m.activeId);
+    if (s.y > stopY) break;
+    const brushing = s.y > 30.2;
+    advanceMatch(m, 1 / 90, brushing);
+    app.time += 1 / 90; app.effects.add(s, app.time, brushing);
   }
-  const target = coin === null ? FIELD.width / 2 : coin.x + coin.width / 2;
-  const centre = player.x + player.width / 2;
-  const wanted = target > centre + 8 ? 1 : target < centre - 8 ? -1 : 0;
-  let best = wanted;
-  let bestTime = timeToHit(state, wanted, horizon);
-  for (let index = 0; index < DIRECTIONS.length && bestTime !== Infinity; index += 1) {
-    const time = timeToHit(state, DIRECTIONS[index], horizon);
-    if (time > bestTime) {
-      bestTime = time;
-      best = DIRECTIONS[index];
-    }
-  }
-  return best;
-}
-
-/**
- * Set `world` to the named scene (start, play or end; any other name is start) and return the
- * screen to draw over it and the best score to show.
- */
-export function stageShot(name, world) {
-  world.reset();
-  if (name !== 'play' && name !== 'end') {
-    for (let index = 0; index < START_SECONDS / STEP; index += 1) world.step(STEP, 0, true);
-    return { screen: SCREEN_TITLE, best: 0 };
-  }
-  const limit = name === 'end' ? END_LIMIT_SECONDS : PLAY_SECONDS;
-  const horizon = name === 'end' ? HORIZON_END : HORIZON_PLAY;
-  for (let index = 0; index < limit / STEP; index += 1) {
-    if (world.step(STEP, autopilot(world.state, horizon), false) & EVENT_OVER) break;
-  }
-  const over = world.state.lives === 0;
-  return { screen: over ? SCREEN_OVER : SCREEN_PLAY, best: world.state.score };
 }

@@ -1,0 +1,171 @@
+// Cached alpine night and pebbled ice. The tactical sheet uses a uniform meters-to-pixels scale.
+import { ICE, VIEW, COLORS, TEAMS } from './config.js';
+import { createRandom } from './random.js';
+import { circle, line, roundRect, text, label, toSheet } from './drawing.js';
+import { drawStone } from './stone-renderer.js';
+import { drawSweep } from './sweep-effects.js';
+import { scoreEnd } from './curling-rules.js';
+function pine(c, x, y, size, color) {
+  c.fillStyle = color;
+  c.fillRect(x - size * 0.025, y - size * 0.05, size * 0.05, size * 0.7);
+  for (let k = 0; k < 4; k++) {
+    const w = size * (0.19 + k * 0.07), h = y + k * size * 0.14;
+    c.beginPath(); c.moveTo(x, h - size * 0.42); c.lineTo(x + w, h + size * 0.17); c.lineTo(x - w, h + size * 0.17); c.closePath(); c.fill();
+  }
+}
+function lantern(c, x, y) {
+  const glow = c.createRadialGradient(x, y, 2, x, y, 90);
+  glow.addColorStop(0, '#ffd79750'); glow.addColorStop(1, '#ffb84c00');
+  circle(c, x, y, 90, glow);
+  line(c, x, y - 32, x, y - 15, '#9c7b50', 2);
+  roundRect(c, x - 9, y - 13, 18, 27, 3, '#533d29', '#d2ad6b');
+  c.shadowColor = '#ffbd69'; c.shadowBlur = 18;
+  roundRect(c, x - 5, y - 9, 10, 18, 2, '#ffdc99'); c.shadowBlur = 0;
+  line(c, x, y - 8, x, y + 9, '#815b30', 1);
+  line(c, x - 11, y + 15, x + 11, y + 15, '#bb9255', 2);
+}
+export function drawHouse(c, x, y, scale, quiet = false) {
+  circle(c, x, y, ICE.house * scale, quiet ? '#49798b' : '#85b0bf', '#345b69', 1);
+  circle(c, x, y, 1.219 * scale, '#e1e7dc', '#78999c', 0.7);
+  circle(c, x, y, 0.610 * scale, '#cd8e7c', '#a6685c', 0.7);
+  circle(c, x, y, 0.1524 * scale, '#eef1df', '#9c7856', 1);
+  circle(c, x, y, 1.5, '#876947');
+}
+export function createRinkRenderer(seed) {
+  const cache = document.createElement('canvas'); cache.width = 1280; cache.height = 720;
+  const c = cache.getContext('2d'), random = createRandom(seed);
+  const sky = c.createLinearGradient(0, 0, 0, 720); sky.addColorStop(0, '#101e2a'); sky.addColorStop(1, '#183031');
+  c.fillStyle = sky; c.fillRect(0, 0, 1280, 720);
+  for (let i = 0; i < 110; i++) circle(c, random() * 1280, random() * 192, random() * 0.8 + 0.2, '#dbe9db50');
+  // Two quiet mountain silhouettes behind the timber pavilion.
+  for (let layer = 0; layer < 2; layer++) {
+    c.beginPath(); c.moveTo(0, 192);
+    for (let i = 0; i <= 16; i++) c.lineTo(i * 85, 65 + random() * 110 + layer * 12);
+    c.lineTo(1280, 210); c.closePath(); c.fillStyle = layer ? '#142b30' : '#213741'; c.fill();
+  }
+  for (let i = 0; i < 38; i++) pine(c, i * 38 - 30, 158 + random() * 24, 35 + random() * 65, i % 2 ? '#0e2327' : '#102a2c');
+  const iceTop = VIEW.originY - ICE.halfWidth * VIEW.scale, iceBottom = VIEW.originY + ICE.halfWidth * VIEW.scale;
+  // Warm pine-wood surround, engraved grain and brass tacks.
+  roundRect(c, 42, 168, 930, 442, 12, '#1b2929', '#a28a58');
+  const wood = c.createLinearGradient(0, 168, 0, 610);
+  wood.addColorStop(0, '#4c3d2e'); wood.addColorStop(0.1, '#241e1c'); wood.addColorStop(0.94, '#2c2822'); wood.addColorStop(1, '#59442f');
+  roundRect(c, 47, 172, 920, 434, 9, wood);
+  for (let i = 0; i < 80; i++) {
+    const y = i % 2 ? 173 + random() * 17 : 594 + random() * 12;
+    const x = 52 + random() * 900;
+    line(c, x, y, Math.min(962, x + 30 + random() * 140), y + Math.sin(i) * 1.7, '#b38b4e20', 0.6);
+  }
+  for (const x of [56, 182, 308, 434, 560, 686, 812, 956]) for (const y of [181, 602]) circle(c, x, y, 2, '#bd9d64', '#30261e');
+  const frost = c.createLinearGradient(66, iceTop, 800, iceBottom);
+  frost.addColorStop(0, '#bdd6d4'); frost.addColorStop(0.4, '#e0ebe4'); frost.addColorStop(1, '#c0d7d9');
+  c.fillStyle = frost; c.fillRect(66, iceTop, 882, iceBottom - iceTop);
+  for (let i = 0; i < 12500; i++) {
+    const x = 66 + random() * 882, y = iceTop + random() * (iceBottom - iceTop);
+    circle(c, x, y, random() * 0.58 + 0.15, i % 3 ? '#ffffff30' : '#537f8520');
+  }
+  for (let i = 0; i < 170; i++) {
+    const x = 68 + random() * 870, y = iceTop + random() * (iceBottom - iceTop);
+    line(c, x, y, Math.min(947, x + 10 + random() * 55), y + random() * 1.6, '#ffffff20', 0.55);
+  }
+  const button = toSheet(0, ICE.tee);
+  drawHouse(c, button.x, button.y, VIEW.scale);
+  line(c, 66, VIEW.originY, 948, VIEW.originY, '#728f9260', 1);
+  for (const [y, color, width] of [[ICE.hog, '#b54b40', 4], [ICE.tee, '#617e8570', 1], [ICE.back, '#67878c', 2]]) {
+    const p = toSheet(0, y); line(c, p.x, iceTop, p.x, iceBottom, color, width);
+  }
+  // Fine concentric engraving and soft circular frost keep the rings tactile, not flat.
+  for (const radius of [ICE.house, 1.219, 0.610]) circle(c, button.x, button.y, radius * VIEW.scale - 3, null, '#ffffff35', 0.7);
+  label(c, 'E M B E R F R O S T   /   A L P I N E   I C E   C L U B', 420, 184, 10, '#d3b580', 'center');
+  label(c, 'SHEET 01', 830, 184, 11, '#d3b580', 'center');
+  for (const [y, label] of [[ICE.hog, 'HOG LINE'], [ICE.tee, 'TEE'], [ICE.back, 'BACK LINE']]) {
+    const p = toSheet(0, y); text(c, label, p.x, 625, 11, '#bed1c4', 'center', 'Arial', 'bold');
+  }
+  label(c, '12 ft', button.x + 122, 510, 11, '#416572');
+  label(c, '8 ft', button.x + 84, 466, 11, '#416572');
+  label(c, '4 ft', button.x + 31, 436, 11, '#814e41');
+  lantern(c, 76, 158); lantern(c, 938, 158);
+  return {
+    draw(ctx, app) {
+      ctx.drawImage(cache, 0, 0);
+      const m = app.match;
+      const active = m.stones.find(s => s.id === m.activeId);
+      ctx.save(); ctx.beginPath(); ctx.rect(66, iceTop, 882, iceBottom - iceTop); ctx.clip();
+      if (m.delivered < 5 && ['aim', 'rolling'].includes(m.phase)) drawGuardZone(ctx, iceTop, iceBottom);
+      drawSweep(ctx, app.effects, active, app.sweeping, app.time);
+      if (app.screen === 'game' && m.phase === 'aim' && app.preview) drawPreview(ctx, app);
+      const score = scoreEnd(m.stones);
+      if (app.measure || m.phase === 'end' || m.phase === 'finished') {
+        for (const s of score.ranked.slice(0, 5)) {
+          const p = toSheet(s.x, s.y), b = toSheet(0, ICE.tee);
+          ctx.setLineDash([4, 5]); line(ctx, b.x, b.y, p.x, p.y, score.scoring.includes(s.id) ? '#805b20e0' : '#244c6790', 1.4); ctx.setLineDash([]);
+          circle(ctx, b.x, b.y, s.distance * VIEW.scale, null, score.scoring.includes(s.id) ? '#a57b37a0' : '#436a7b40', 1);
+        }
+      }
+      for (const s of m.stones) if (s.active) {
+        const p = toSheet(s.x, s.y); drawStone(ctx, s, p.x, p.y, VIEW.scale, score.scoring.includes(s.id));
+      }
+      ctx.restore();
+      drawOverview(ctx, app);
+    },
+  };
+}
+function drawPreview(c, app) {
+  const preview = app.preview, spec = app.aim, team = TEAMS[app.match.current];
+  const brushed = app.sweptPreview;
+  if (brushed) {
+    c.save(); c.setLineDash([2, 7]); c.beginPath();
+    brushed.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+    c.strokeStyle = '#158d9690'; c.lineWidth = 2.5; c.stroke(); c.setLineDash([]);
+    const stop = toSheet(brushed.stop.x, brushed.stop.y);
+    circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, '#49cdb22a', '#1b8e8a80', 1);
+    c.restore();
+  }
+  c.save(); c.setLineDash([4, 6]); c.beginPath();
+  preview.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+  c.strokeStyle = team.dark + 'ac'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
+  const target = toSheet(spec.aimX, spec.aimY), stop = toSheet(preview.stop.x, preview.stop.y);
+  circle(c, target.x, target.y, 15, null, '#947b4c90', 1);
+  line(c, target.x - 21, target.y, target.x - 10, target.y, '#7e6947', 1);
+  line(c, target.x + 10, target.y, target.x + 21, target.y, '#7e6947', 1);
+  line(c, target.x, target.y - 21, target.x, target.y - 10, '#7e6947', 1);
+  line(c, target.x, target.y + 10, target.x, target.y + 21, '#7e6947', 1);
+  circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, team.color + '30', team.dark, 1.5);
+  label(c, preview.active ? 'PROJECTED REST' : 'OUT OF PLAY', Math.min(870, Math.max(150, stop.x)), Math.min(574, stop.y + 37), 11, '#264d59', 'center');
+  label(c, 'DASHED: NO BRUSH  /  TEAL: BRUSH FROM 30 m', 82, 580, 11, '#39646b');
+  c.restore();
+}
+function drawOverview(c, app) {
+  const m = app.match, scale = 12, ox = 300, oy = 662;
+  roundRect(c, 54, 630, 910, 64, 8, '#10282b', '#3a5556');
+  label(c, 'THE WHOLE SHEET', 74, 654, 12, COLORS.gold);
+  text(c, 'Hack → far house', 74, 674, 12, '#b6c9be');
+  const top = oy - ICE.halfWidth * scale;
+  roundRect(c, ox - 7, top - 3, ICE.length * scale + 14, ICE.halfWidth * 2 * scale + 6, 3, '#584a36');
+  c.fillStyle = '#bad2cf'; c.fillRect(ox, top, ICE.length * scale, ICE.halfWidth * 2 * scale);
+  drawHouse(c, ox + ICE.tee * scale, oy, scale);
+  for (const y of [ICE.nearHog, ICE.hog, ICE.back]) line(c, ox + y * scale, top, ox + y * scale, oy + ICE.halfWidth * scale, y === ICE.back ? '#657f82' : '#a9584d', 1);
+  line(c, ox, oy, ox + ICE.length * scale, oy, '#6c919055', 0.7);
+  const left = ox + VIEW.startY * scale;
+  c.fillStyle = '#efc27d15'; c.fillRect(left, top, (ICE.length - VIEW.startY) * scale, ICE.halfWidth * 2 * scale);
+  c.strokeStyle = '#b18e56'; c.lineWidth = 0.8; c.strokeRect(left, top, (ICE.length - VIEW.startY) * scale, ICE.halfWidth * 2 * scale);
+  c.save(); c.beginPath(); c.rect(ox, top, ICE.length * scale, ICE.halfWidth * 2 * scale); c.clip();
+  for (const s of m.stones) if (s.active) drawStone(c, s, ox + s.y * scale, oy + s.x * scale, scale);
+  if (app.preview && m.phase === 'aim') {
+    c.beginPath(); app.preview.path.forEach((p, i) => i ? c.lineTo(ox + p.y * scale, oy + p.x * scale) : c.moveTo(ox + p.y * scale, oy + p.x * scale));
+    c.setLineDash([3, 3]); c.strokeStyle = TEAMS[m.current].dark; c.lineWidth = 1; c.stroke(); c.setLineDash([]);
+  }
+  c.restore();
+  label(c, '41.8 m', 942, 653, 13, COLORS.cream, 'right');
+  label(c, m.phase === 'rolling' ? 'IN MOTION' : 'TACTICAL VIEW ↗', 942, 675, 11, COLORS.gold, 'right');
+}
+function drawGuardZone(c, top, bottom) {
+  const hog = toSheet(0, ICE.hog).x, tee = toSheet(0, ICE.tee).x;
+  c.save(); c.beginPath(); c.rect(hog, top, tee - hog, bottom - top); c.clip();
+  c.beginPath(); c.rect(hog, top, tee - hog, bottom - top);
+  c.moveTo(tee + ICE.house * VIEW.scale, VIEW.originY);
+  c.arc(tee, VIEW.originY, ICE.house * VIEW.scale, 0, Math.PI * 2);
+  c.clip('evenodd');
+  c.fillStyle = '#e6b85820'; c.fillRect(hog, top, tee - hog, bottom - top);
+  for (let x = hog - 400; x < tee + 400; x += 33) line(c, x, top, x + 400, bottom, '#a5792530', 1);
+  c.restore();
+}

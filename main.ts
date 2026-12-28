@@ -1,12 +1,12 @@
-// A working best-game-01 entry (Node 22, standard library only): the game is this directory's
-// game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
-// modules, no library and no network request), and the program hands it in. It copies game/ and
-// screenshots/ from beside this file to /output and writes /output/dossier.json, the summary the
-// judge reads, with the vendored make.fun library. A starting point, not a winner: Block Dodger, a
-// plain 2D canvas game where a paddle dodges falling blocks and catches coins, with a title screen,
-// score, lives and levels, game over and restart, flat colours and no sound. Build your own game
-// (any genre, any library you vendor under game/, or none), put your 3 or 4 PNG or JPEG screenshots
-// in screenshots/ (the first by name is the cover) and run it.
+// Emberfrost Curling Club — an original alpine night rink for "Make the best curling game".
+// Plain static ES modules in game/; no build, dependencies, remote assets or runtime services.
+// Pebble friction, late curl, brushing and granite collisions share one meter-based integrator
+// with trajectory forecasts and a cooperative simulation-based skip AI. Complete matches offer
+// solo and local hot-seat play, five-rock guards, hammer strategy and sudden-death extra ends.
+// All art is procedural canvas; all foley is synthesized with Web Audio after user interaction.
+// This local packaging entry copies game/ and screenshots/ to the output directory and writes
+// dossier.json through the vendored make.fun library. It does not publish or submit anything.
+// Capture the four frozen scenes listed in shots.json before building a complete dossier.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -21,6 +21,12 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+const entry = join(here, 'game', 'index.html');
+if (!existsSync(entry) || !lstatSync(entry).isFile()) {
+  console.error('Emberfrost packaging: game/index.html is missing or is not a regular file. Restore the static game before packaging.');
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
