@@ -12,12 +12,14 @@ import { drawHud } from '../game/src/hud.js';
 import { drawStone } from '../game/src/stone-renderer.js';
 import { createMenus } from '../game/src/menus.js';
 import { createRinkRenderer } from '../game/src/rink-renderer.js';
+import { drawForecastCard, forecastPlacement, FORECAST_COLORS } from '../game/src/forecast-overlay.js';
+import { tacticalForecast } from '../game/src/tactical-forecast.js';
 
 const source = name => readFileSync(new URL(`../game/${name}`, import.meta.url), 'utf8');
 const rinkSource = source('src/rink-renderer.js');
 // Exercise the private renderer without changing the public game API.
 const drawPreview = runInNewContext(rinkSource.slice(rinkSource.indexOf('function drawPreview('),
-  rinkSource.indexOf('\nfunction drawOverview(')) + '\ndrawPreview;', { ICE, VIEW, TEAMS, circle, line, roundRect, label, toSheet });
+  rinkSource.indexOf('\nfunction drawOverview(')) + '\ndrawPreview;', { ICE, VIEW, TEAMS, circle, line, roundRect, label, toSheet, FORECAST_COLORS });
 
 function canvas() {
   const records = [], stack = [];
@@ -101,10 +103,11 @@ test('HUD positions, eight-dot racks, live carry pill and high-contrast metric s
   assert(c.records.some(r => r.kind === 'text' && r.value === '0.5 m' && r.color === '#e6f0e4'));
   assert(c.records.some(r => r.kind === 'stroke' && r.color === '#e6f0e4' && r.width === 2
     && JSON.stringify(r.path) === JSON.stringify([['move', 1014, 667], ['line', 1052, 667]])));
-  for (const [sweepTime, expected] of [[0, '0.4'], [2, '2.3']]) {
+  for (const [sweepTime, carry, expected] of [[0, 9, '0.0'], [2, 0.7, '+0.7'], [3, -0.2, '-0.2']]) {
     app.sweeping = true; app.match.sweepTime = sweepTime;
+    app.telemetry = { brushing: sweepTime, carry };
     const swept = canvas(); drawHud(swept, app);
-    assert(swept.records.some(r => r.kind === 'text' && r.value === `SWEEP!  +${expected} m CARRY · LESS CURL`));
+    assert(swept.records.some(r => r.kind === 'text' && r.value === `SWEEP!  ${expected} m CARRY · LESS CURL`));
     assert(swept.records.some(r => pillAt(r, 80, 207, 376, 32)));
     assert.equal(swept.stack.length, 0);
   }
@@ -114,7 +117,9 @@ test('preview draws team-colored dashed vectors, arrowheads, ghost rings, remova
   const app = fixture(), c = canvas();
   app.preview = previewShot(app.match.stones, app.aim, app.match.current);
   app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true);
+  app.tactics = tacticalForecast(app.match, app.preview, app.sweptPreview);
   drawPreview(c, app);
+  drawForecastCard(c, app);
   for (const d of app.preview.displaced) {
     const from = toSheet(d.fromX, d.fromY), to = toSheet(d.toX, d.toY), color = TEAMS[d.team].dark + 'c0';
     assert(c.records.some(r => r.kind === 'stroke' && r.color === color && r.width === 2
@@ -126,10 +131,13 @@ test('preview draws team-colored dashed vectors, arrowheads, ghost rings, remova
       && arcAt(r, to.x, to.y, ICE.radius * VIEW.scale)));
     else assert(c.records.some(r => r.kind === 'text' && r.value === '×' && r.color === TEAMS[d.team].dark));
   }
-  assert(c.records.some(r => r.kind === 'text' && r.value === 'PROJECTED REST'));
+  assert(!c.records.some(r => r.kind === 'text' && r.value === 'PROJECTED REST'));
   assert(!c.records.some(r => r.kind === 'text' && r.value === 'OUT OF PLAY'));
-  assert(c.records.some(r => pillAt(r, 76, 563, 330, 25)));
-  assert(c.records.some(r => r.kind === 'text' && r.value === 'DASHED: NO BRUSH  /  TEAL: BRUSH FROM 30 m'));
+  const placement = forecastPlacement(app); assert(placement);
+  assert(c.records.some(r => pillAt(r, placement.x, placement.y, placement.w, placement.h)));
+  assert(c.records.some(r => r.kind === 'text' && r.value === 'RINGS = REST'));
+  assert(c.records.some(r => r.kind === 'text' && r.value === 'No brush'));
+  assert(c.records.some(r => r.kind === 'text' && r.value === 'Brush from 30 m'));
   assert.equal(c.stack.length, 0); assert.deepEqual(c.dash, []);
   delete app.preview.displaced;
   assert.doesNotThrow(() => drawPreview(canvas(), app));

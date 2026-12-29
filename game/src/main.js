@@ -3,9 +3,12 @@ import { ICE, clamp, TEAMS } from './config.js';
 import { createRandom } from './random.js';
 import { defaultShot, previewShot } from './delivery.js';
 import { createMatch, release, advanceMatch, nextEnd } from './match.js';
-import { speedOf } from './ice-physics.js';
-import { searchShots, aiShouldSweep } from './skip-ai.js';
+import { searchShots, aiShouldSweep, executionShot } from './skip-ai.js';
+import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from './shot-telemetry.js';
+import { tacticalForecast, createSkipAdvice } from './tactical-forecast.js';
+import { createShotReplay } from './shot-replay.js';
 import { createAudio } from './audio.js';
+import { createDeliverySounds, slideState } from './delivery-sounds.js';
 import { createInput } from './input.js';
 import { createSweepEffects } from './sweep-effects.js';
 import { createRenderer } from './renderer.js';
@@ -15,32 +18,48 @@ const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? 1924) >>> 0;
 const random = createRandom(seed);
 const audio = createAudio();
-const app = { match: createMatch(), settings: { mode: 'solo', ends: 6 }, screen: 'start',
+const deliverySounds = createDeliverySounds(audio);
+const app = { match: createMatch(), settings: { mode: 'solo', ends: 6, difficulty: 'club', hammer: 0 }, screen: 'start',
+  replay: createShotReplay(), advice: createSkipAdvice(), telemetry: null, report: null, tactics: null,
   aim: defaultShot(), preview: null, sweptPreview: null, previewDirty: true, effects: createSweepEffects(),
-  time: 0, sweeping: false, measure: false, speed: 5, muted: false, thinking: false, frozen: false };
+  time: 0, sweeping: false, measure: false, speed: 5, muted: audio.muted, thinking: false, frozen: false };
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas, seed);
 const menus = createMenus(dispatch);
 const input = createInput(canvas, app, dispatch, audio.unlock);
 let previousScreen = 'start', aiSearch = null, aiKey = '', aiReady = null, wait = 0, accumulator = 0, last = performance.now();
-function canAim() { return app.screen === 'game' && app.match.phase === 'aim' && !(app.match.mode === 'solo' && app.match.current === 1); }
+function canAim() { return !app.replay.playing && app.screen === 'game' && app.match.phase === 'aim' && !(app.match.mode === 'solo' && app.match.current === 1); }
+function clearDeliveryHistory() { app.replay.clear(); app.advice.cancel(); app.telemetry = app.report = app.tactics = null; }
 function clearAI() { aiSearch = null; aiKey = ''; aiReady = null; wait = 0; app.thinking = false; }
 function start() {
   app.match = createMatch(app.settings); app.screen = 'game'; app.effects.clear();
+  clearDeliveryHistory();
   app.aim = defaultShot(); app.previewDirty = true; app.sweeping = false; app.measure = false;
   clearAI(); accumulator = 0; input.reset();
-  document.getElementById('status').textContent = 'Match started. Frost Herons deliver first. Ember Foxes have hammer.';
+  const message = `Match started. ${TEAMS[app.match.current].name} deliver first. ${TEAMS[app.match.hammer].name} have hammer.`;
+  app.match.message = message; document.getElementById('status').textContent = message;
 }
 function doRelease(spec, ai = false) {
   if (!release(app.match, spec)) return;
+  deliverySounds.begin(app.match);
+  app.advice.cancel(); app.telemetry = beginTelemetry(app.match); app.replay.begin(app.match); app.tactics = null;
   app.effects.clear(); app.preview = app.sweptPreview = null; app.sweeping = false; input.reset(); accumulator = 0;
   if (ai) app.match.message = `The Herons call: ${spec.call}. Their skip will brush when needed.`;
   else app.match.message = 'Hold SPACE or mouse on the ice to sweep. Carry more, curl less.';
 }
 function dispatch(action, value) {
   if (app.frozen) return;
-  if (action !== 'blur') { audio.unlock(); audio.click(); }
+  if (app.replay.playing) {
+    if (['replay', 'close-replay', 'confirm', 'pause'].includes(action)) { app.replay.close(); input.reset(); accumulator = 0; }
+    // Enter/Escape only close; every other action is inert during replay.
+    return;
+  }
+  if (action !== 'blur') { audio.unlock(); if (!['aim', 'weight', 'mute'].includes(action)) audio.click(); }
   if (action === 'mute') { app.muted = audio.toggle(); return; }
+  if (action === 'replay') {
+    if (app.screen === 'game' && app.replay.open(app.match)) { input.reset(); accumulator = 0; }
+    return;
+  }
   if (action === 'speed') { app.speed = app.speed === 5 ? 8 : app.speed === 8 ? 12 : 5; return; }
   if (action === 'measure') { app.measure = !app.measure; return; }
   if (action === 'blur') { if (app.screen === 'game' && ['aim', 'rolling'].includes(app.match.phase)) app.screen = 'pause'; return; }
@@ -54,14 +73,17 @@ function dispatch(action, value) {
   }
   if (action === 'resume') { app.screen = 'game'; return; }
   if (action === 'home') {
+    clearDeliveryHistory();
     const settings = { ...app.settings }; app.effects.clear(); stageShot(app, 'start', seed); app.settings = settings;
-    clearAI(); app.preview = null; return;
+    clearDeliveryHistory(); clearAI(); app.preview = null; return;
   }
   if (action === 'mode' && app.screen === 'start') { app.settings.mode = value; return; }
   if (action === 'ends' && app.screen === 'start') { app.settings.ends = Number(value); return; }
+  if (action === 'difficulty' && app.screen === 'start' && app.settings.mode === 'solo' && ['apprentice', 'club', 'veteran'].includes(value)) { app.settings.difficulty = value; return; }
+  if (action === 'hammer' && app.screen === 'start' && ['0', '1'].includes(String(value))) { app.settings.hammer = Number(value); return; }
   if (action === 'start' || action === 'rematch') { start(); return; }
   if (action === 'next') {
-    if (nextEnd(app.match)) { app.effects.clear(); app.aim = defaultShot(); app.previewDirty = true; clearAI(); }
+    if (nextEnd(app.match)) { clearDeliveryHistory(); app.effects.clear(); app.aim = defaultShot(); app.previewDirty = true; clearAI(); }
     return;
   }
   if (action === 'confirm') {
@@ -74,6 +96,12 @@ function dispatch(action, value) {
     return;
   }
   if (!canAim()) return;
+  if (action === 'advice') {
+    if (app.advice.pending) app.advice.cancel(); else app.advice.start(app.match, app.aim);
+    return;
+  }
+  if (['aim', 'weight', 'spin', 'in-turn', 'out-turn', 'preset', 'deliver'].includes(action)) app.advice.cancel();
+  if (action === 'aim') { Object.assign(app.aim, value); app.previewDirty = true; }
   if (action === 'deliver') doRelease(app.aim);
   if (action === 'weight') { app.aim.weight = clamp(value, 29, 59); app.previewDirty = true; }
   if (['spin', 'in-turn', 'out-turn'].includes(action)) {
@@ -106,8 +134,8 @@ function advanceAI(dt) {
   } else if (aiReady) {
     wait -= dt;
     if (wait <= 0) {
-      // Small deterministic club-level delivery error, not an omniscient perfect opponent.
-      const spec = { ...aiReady, aimX: aiReady.aimX + (random() - 0.5) * 0.045, weight: aiReady.weight + (random() - 0.5) * 0.08 };
+      // Deterministic execution error varies by level, without turning a legal shot into an FGZ foul.
+      const spec = executionShot(aiReady, m.difficulty, random, m);
       aiReady = null; doRelease(spec, true);
     }
   }
@@ -116,8 +144,14 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, 0.06); last = now;
   const m = app.match;
   if (!app.frozen) {
-    if (app.screen === 'game') {
+    if (app.replay.playing) app.replay.advance(dt);
+    else if (app.screen === 'game') {
       app.time += dt;
+      const advice = app.advice.advance(m, app.aim);
+      if (advice && canAim()) {
+        app.aim = { ...advice, kind: advice.call.toLowerCase().includes('guard') ? 'guard' : advice.weight > 44 ? 'hit' : 'draw' };
+        app.previewDirty = true; m.message = `Skip suggests: ${advice.call}. Adjust or deliver when ready.`;
+      }
       if (m.phase === 'aim' && m.mode === 'solo' && m.current === 1) advanceAI(dt);
       if (m.phase === 'rolling') {
         accumulator += dt * app.speed;
@@ -125,30 +159,41 @@ function frame(now) {
           const ai = m.mode === 'solo' && m.current === 1;
           app.sweeping = ai ? aiShouldSweep(m) : input.sweeping();
           const result = advanceMatch(m, 1 / 90, app.sweeping, (force, a, b) => {
-            audio.clack(force);
+            audio.clack(force, (a.x + b.x) / 2);
+            if (app.telemetry) app.telemetry.impacts++;
+            app.replay.impact(force, a, b, m.elapsed);
             app.effects.addImpact((a.x + b.x) / 2, (a.y + b.y) / 2, force, app.time);
           });
+          deliverySounds.advance(m, result);
           const active = m.stones.find(s => s.id === m.activeId);
+          sampleTelemetry(app.telemetry, m);
+          app.replay.record(m, app.sweeping, !!result);
           app.effects.add(active, app.time, app.sweeping);
           accumulator -= 1 / 90;
           if (result) {
+            if (app.telemetry) {
+              updateTelemetry(app.telemetry, m, true);
+              app.report = deliveryReport(app.telemetry, m, result);
+            }
             app.sweeping = false; app.previewDirty = true; app.aim = defaultShot();
             clearAI(); input.reset();
-            if (m.phase === 'end' || m.phase === 'finished') audio.chime();
+            if (m.phase === 'aim' && !result.message) m.message = `${TEAMS[m.current].name} to deliver. Choose your next line.`;
             document.getElementById('status').textContent = result.message || `${TEAMS[m.current].name} to deliver.`;
           }
         }
+        if (m.phase === 'rolling') updateTelemetry(app.telemetry, m);
       } else { accumulator = 0; app.sweeping = false; }
     } else if (app.screen === 'start') app.time += dt;
-    if (app.previewDirty && app.match.phase === 'aim' && app.screen === 'game' && !app.thinking) {
+    if (!app.replay.playing && app.previewDirty && app.match.phase === 'aim' && app.screen === 'game' && !app.thinking) {
       app.preview = previewShot(app.match.stones, app.aim, app.match.current);
       app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true);
+      app.tactics = tacticalForecast(app.match, app.preview, app.sweptPreview);
       app.previewDirty = false;
     }
   }
-  const active = app.match.stones.find(s => s.id === app.match.activeId);
-  audio.update(app.screen === 'game' && active?.active ? speedOf(active) : 0, app.screen === 'game' && app.sweeping, app.time);
-  renderer.draw(app); menus.update(app);
+  const motion = slideState(app.match.stones), audible = !app.replay.playing && app.screen === 'game' && !app.frozen;
+  audio.update(audible ? motion.speed : 0, audible && app.sweeping, app.time, motion.x);
+  renderer.draw(app.replay.view(app)); menus.update(app);
   if (app.frozen) {
     window.__shotReady = true;
     document.documentElement.dataset.shotReady = 'true';
@@ -161,6 +206,7 @@ if (params.has('shot')) {
   if (app.match.phase === 'aim') {
     app.preview = previewShot(app.match.stones, app.aim, app.match.current);
     app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true);
+    app.tactics = tacticalForecast(app.match, app.preview, app.sweptPreview);
   }
 }
 // A diagnostic snapshot is read-only: useful for accessibility and offline CLI smoke checks.

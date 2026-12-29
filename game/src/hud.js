@@ -4,6 +4,7 @@ import { circle, line, roundRect, text, label } from './drawing.js';
 import { scoreEnd } from './curling-rules.js';
 import { drawHouse } from './rink-renderer.js';
 import { drawStone } from './stone-renderer.js';
+import { carryLabel } from './shot-telemetry.js';
 export function drawHud(c, app) {
   const m = app.match;
   label(c, 'ALPINE NIGHT ICE  /  EST. 1924', 34, 25, 11, COLORS.gold);
@@ -42,7 +43,7 @@ export function drawHud(c, app) {
     label(c, `${TEAMS[t].short} ${8 - m.used[t]}`, x, 152, 15, TEAMS[t].light);
     for (let i = 0; i < 8; i++) circle(c, dots + i * 15, 147, 4.5, i < 8 - m.used[t] ? TEAMS[t].color : '#203b40', '#9cb5a750', .8);
   }
-  const phaseLabel = app.sweeping ? `SWEEP!  +${Math.max(0.4, m.sweepTime * 1.15).toFixed(1)} m CARRY · LESS CURL` : m.phase === 'rolling' ? 'STONE IN MOTION · HOLD SPACE TO BRUSH' : 'CLICK TO AIM · ENTER TO DELIVER';
+  const phaseLabel = app.sweeping ? `SWEEP!  ${carryLabel(app.telemetry)} · LESS CURL` : m.phase === 'rolling' ? 'STONE IN MOTION · HOLD SPACE TO BRUSH' : 'CLICK TO AIM · ENTER TO DELIVER';
   if (app.screen === 'game' && ['aim', 'rolling'].includes(m.phase)) {
     roundRect(c, 80, 207, 376, 32, 16, app.sweeping ? '#114f58ed' : '#eff2dbd9', '#4d7b7c70');
     circle(c, 97, 223, 4, app.sweeping ? '#b4ffe7' : '#48717a');
@@ -50,11 +51,11 @@ export function drawHud(c, app) {
   }
   if (m.delivered < 5 && ['aim', 'rolling'].includes(m.phase)) {
     roundRect(c, 80, 248, 328, 30, 7, '#f5d58ce8', '#b18940');
-    label(c, `FREE GUARD ZONE · ROCK ${m.delivered + 1} OF 5`, 95, 268, 13, '#554322');
+    label(c, `FIVE-ROCK FGZ · ${5 - m.delivered} PROTECTED THROWS LEFT`, 95, 268, 12, '#554322');
   }
   drawInset(c, m);
   text(c, 'AIM  Click / A D     WEIGHT  Wheel / W S     SPIN  Q E / R     DELIVER  Enter     BRUSH  Hold Space / Mouse', 35, 710, 11, '#aec6ba');
-  text(c, 'P  Pause   H  Rules   M  Mute', 1246, 710, 11, '#aec6ba', 'right');
+  text(c, 'T Skip  B Replay  P Pause  H Rules  M Mute', 1246, 710, 11, '#aec6ba', 'right');
 }
 function drawInset(c, m) {
   const score = scoreEnd(m.stones), x = 1055, y = 620, scale = 76;

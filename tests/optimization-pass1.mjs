@@ -11,12 +11,17 @@ import { candidateShots, searchShots, aiShouldSweep } from '../game/src/skip-ai.
 import { createSweepEffects, drawImpacts, drawSweep } from '../game/src/sweep-effects.js';
 import { createMatch, release, advanceMatch, nextEnd } from '../game/src/match.js';
 import { createRandom } from '../game/src/random.js';
+import { executionShot } from '../game/src/skip-ai.js';
+import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from '../game/src/shot-telemetry.js';
+import { tacticalForecast, createSkipAdvice } from '../game/src/tactical-forecast.js';
+import { createShotReplay } from '../game/src/shot-replay.js';
+import { createDeliverySounds, slideState } from '../game/src/delivery-sounds.js';
 
 const stone = (id, team, x, y) => createStone(id, team, id, x, y);
 // Exercise the private, pure evaluator without adding a test-only export to the game API.
 const aiSource = readFileSync(new URL('../game/src/skip-ai.js', import.meta.url), 'utf8');
 const evaluate = runInNewContext(aiSource.slice(aiSource.indexOf('function evaluate('),
-  aiSource.indexOf('\nexport function* searchShots')) + '\nevaluate;', { ICE, scoreEnd, buttonDistance, inHouse });
+  aiSource.indexOf('\nexport const DIFFICULTIES')) + '\nevaluate;', { ICE, scoreEnd, buttonDistance, inHouse });
 
 function canvas() {
   const state = [], strokes = [], arcs = [], fills = [];
@@ -178,9 +183,11 @@ test('live main-loop collision callback preserves clack audio and records the co
   const contacts = [], clacks = [];
   const document = { hidden: false, getElementById: () => ({}), addEventListener() {} };
   const context = { ICE, clamp, TEAMS, createRandom, defaultShot, previewShot, createMatch, release, nextEnd,
+    executionShot, beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport, tacticalForecast, createSkipAdvice, createShotReplay,
+    createDeliverySounds, slideState,
     speedOf, searchShots, aiShouldSweep, URLSearchParams, location: { search: '' }, document, window: {},
     performance: { now: () => 0 }, requestAnimationFrame(fn) { frame = fn; },
-    createAudio: () => ({ unlock() {}, update() {}, clack(force) { clacks.push(force); } }),
+    createAudio: () => ({ unlock() {}, update() {}, cue() {}, clack(force) { clacks.push(force); } }),
     createInput: () => ({ sweeping: () => false, reset() {} }),
     createRenderer: () => ({ draw() {} }), createMenus: () => ({ update() {} }),
     createSweepEffects() { return effects = createSweepEffects(); },

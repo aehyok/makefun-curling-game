@@ -17,6 +17,18 @@ export function candidateShots(m) {
     add(s.x, s.y, 52.5, 'Peel takeout · ' + (s.number ?? 'opponent'));
     add(s.x, s.y - ICE.radius * 2 - 0.035, s.y - ICE.radius * 2 + 0.05, 'Freeze onto the shot stone');
   }
+  let doubles = 0;
+  for (let i = 0; i < threats.length && doubles < 2; i++) {
+    for (let j = i + 1; j < threats.length && doubles < 2; j++) {
+      const [front, back] = [threats[i], threats[j]].sort((a, b) => a.y - b.y);
+      const dx = back.x - front.x, dy = back.y - front.y, distance = Math.hypot(dx, dy);
+      if (dy < 0.35 || distance > 2.8 || Math.abs(dx / dy) > 0.45) continue;
+      // Contact the front shoulder on the line through both stones; at most four extra trials.
+      const offset = ICE.radius * 2 / distance;
+      add(front.x - dx * offset, front.y - dy * offset, 54.5, 'Double takeout through the line');
+      doubles++;
+    }
+  }
   if (scoreEnd(m.stones).team === 1 - m.current) {
     for (const s of m.stones) {
       if (!s.active || s.team !== m.current || s.y <= ICE.hog || s.y >= ICE.tee - ICE.house + 0.3) continue;
@@ -62,15 +74,42 @@ function evaluate(stones, team, delivered, call, hammer, m) {
   return value + (retainHammer && (score.team === null || score.team === team && score.points === 1)
     ? Math.tanh(position) * 0.5 : position);
 }
-export function* searchShots(m) {
+export const DIFFICULTIES = Object.freeze({
+  apprentice: { aimError: 0.22, weightError: 0.65 },
+  club: { aimError: 0.045, weightError: 0.08 },
+  veteran: { aimError: 0.012, weightError: 0.025 },
+});
+export function executionShot(spec, difficulty = 'club', random = Math.random, m = null) {
+  const level = DIFFICULTIES[difficulty] ?? DIFFICULTIES.club;
+  const shot = { ...spec, aimX: spec.aimX + (random() - 0.5) * level.aimError,
+    weight: spec.weight + (random() - 0.5) * level.weightError };
+  if (m && m.delivered < 5) {
+    const context = deliveryContext(m.stones, m.current, m.delivered + 1);
+    if (context.protectedIds.length && adjudicate(previewShot(m.stones, shot, m.current).stones, 999, context).violation) return { ...spec };
+  }
+  return shot;
+}
+export function* searchShots(m, difficulty = m.difficulty ?? 'club') {
   const context = deliveryContext(m.stones, m.current, m.delivered + 1);
   let best = null, bestValue = -Infinity;
-  for (const spec of candidateShots(m)) {
+  const candidates = candidateShots(m), candidateShotsCount = candidates.length, ranked = [];
+  // Club retains the original candidate order and exactly one yield per candidate.
+  for (let i = 0; i < candidates.length; i++) {
+    const spec = candidates[i];
     const preview = previewShot(m.stones, spec, m.current);
     const result = adjudicate(preview.stones, 999, context);
     const value = result.violation ? -Infinity : evaluate(result.stones, m.current, m.delivered, spec.call, m.hammer, m);
     if (value > bestValue) { bestValue = value; best = { ...spec, value }; }
+    if (Number.isFinite(value)) ranked.push({ ...spec, value });
     yield { best, tested: spec };
+    if (difficulty === 'veteran' && i === candidateShotsCount - 1) {
+      // Refine only three legal leaders: bounded extra work, still yielding after each trial.
+      for (const leader of ranked.sort((a, b) => b.value - a.value).slice(0, 3)) {
+        for (const [dx, dw] of [[-0.045, 0], [0.045, 0], [0, -0.16], [0, 0.16]]) {
+          candidates.push({ ...leader, aimX: leader.aimX + dx, weight: leader.weight + dw });
+        }
+      }
+    }
   }
   return best;
 }
@@ -82,7 +121,10 @@ export function chooseShot(m) {
 }
 export function aiShouldSweep(m) {
   const s = m.stones.find(s => s.id === m.activeId);
+  // The legal search is unbrushed: don't sweep it into a different protected-guard contact.
+  if (m.context?.protectedIds.length) return false;
   if (!s?.active || s.touched || s.y < 21 || s.vy < 0.12 || !m.lastShot) return false;
+  if (m.difficulty === 'apprentice' && (s.y < 28 || (m.elapsed ?? 0) % 1.2 > 0.75)) return false;
   const v = Math.hypot(s.vx, s.vy);
   const expectedY = s.y + s.vy * v / (2 * PHYSICS.friction);
   const carry = expectedY < Math.min(m.lastShot.weight, ICE.tee + 0.4) - 0.16;

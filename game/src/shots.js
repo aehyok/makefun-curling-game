@@ -4,6 +4,7 @@ import { createStone } from './ice-physics.js';
 import { defaultShot } from './delivery.js';
 import { scoreEnd, nextHammer } from './curling-rules.js';
 import { createRandom } from './random.js';
+import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from './shot-telemetry.js';
 export function stageShot(app, name, seed) {
   const random = createRandom(seed);
   const m = createMatch({ ends: 6, hammer: 0 });
@@ -61,11 +62,20 @@ export function stageShot(app, name, seed) {
 }
 function traceBrushDelivery(m, app, stopY) {
   release(m, app.aim);
+  const tracked = m === app.match;
+  if (tracked) { app.telemetry = beginTelemetry(m); app.replay?.begin(m); }
   for (let i = 0; i < 5000 && m.phase === 'rolling'; i++) {
     const s = m.stones.find(stone => stone.id === m.activeId);
     if (s.y > stopY) break;
     const brushing = s.y > 30.2;
-    advanceMatch(m, 1 / 90, brushing);
+    const result = advanceMatch(m, 1 / 90, brushing, (force, a, b) => {
+      if (tracked) { app.telemetry.impacts++; app.replay?.impact(force, a, b, m.elapsed); }
+    });
+    if (tracked) {
+      sampleTelemetry(app.telemetry, m); app.replay?.record(m, brushing, !!result);
+      if (result) app.report = deliveryReport(app.telemetry, m, result);
+    }
     app.time += 1 / 90; app.effects.add(s, app.time, brushing);
   }
+  if (tracked) updateTelemetry(app.telemetry, m, true);
 }

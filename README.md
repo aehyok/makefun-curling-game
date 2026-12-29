@@ -6,7 +6,7 @@
 
 A little fire. A little frost. A very good line.
 
-An original desktop browser curling game on a lantern-lit alpine night sheet. Lead the vermilion-handled **Ember Foxes** against the cobalt-and-teal **Frost Herons**, or share the sheet in local two-player play. Pebbled ice, pine boards, brass scoring, speckled granite, rotating handles, brush trails, brooms and snow-like ice shavings are all drawn procedurally on Canvas. Ice slide, granite impacts, brushing and end chimes are synthesized with Web Audio.
+An original desktop browser curling game on a lantern-lit alpine night sheet. Lead the vermilion-handled **Ember Foxes** against the cobalt-and-teal **Frost Herons**, or share the sheet in local two-player play. Pebbled ice, pine boards, brass scoring, speckled granite, rotating handles, brush trails, brooms and snow-like ice shavings are all drawn procedurally on Canvas. Read the resting forecasts, ask the skip for a legal shot, brush the line, then replay what actually happened.
 
 There are no external game assets, libraries, fonts, runtime network services or build tools. The README badges above are remote documentation images; they are not part of the game.
 
@@ -26,14 +26,15 @@ node serve.ts --port 8081
 
 No `npm install` or build step is needed. Any static HTTP server can serve `game/`. Use HTTP rather than double-clicking `index.html`, because browsers restrict ES module loading from `file:` URLs. Once the local files are served, the game does not contact any external host.
 
-The design space is 1280 × 720 and scales uniformly with letterboxing. The main view magnifies the far house and guard zone without stretching circles; a full-sheet strip follows the delivery from the hack. The button close-up shows scoring circles and distances in meters. Sound starts only after a user gesture and can be muted.
+The design space is 1280 × 720 and scales uniformly with letterboxing. The main view magnifies the far house and guard zone without stretching circles; a full-sheet strip follows the delivery from the hack. The button close-up shows scoring circles and distances in meters. Forecast cards deterministically choose empty ice rather than hiding stones, the brush trail, brooms or house. A backed diameter key replaces tiny labels on the rings.
 
 ## Modes and match setup
 
-- **Solo:** play the Ember Foxes against the club skip, who simulates draws, guards, takeouts and freezes before calling a shot. Search is spread across animation frames. The AI also brushes when a shot needs more carry.
+- **Solo:** play the Ember Foxes against the club skip, who considers draws, guards, freezes, hit-and-stick shots, peels, raises and aligned double takeouts. Search is spread across animation frames. The AI also brushes for carry and line.
+- Choose **Apprentice / Club / Veteran**. Club is the default. Apprentice has larger execution errors and intermittent brushing; Veteran has very small errors and refines its three best legal candidates. All levels adjudicate five-rock protection, and execution errors fall back to the selected legal shot if they would cause a protected-guard removal. AI brushing does not alter a protected-guard shot into a different collision.
 - **Two-player hot-seat:** alternate teams on one keyboard and mouse. The active team and stone number are shown in the delivery panel.
-- Choose **4, 6 or 8 ends**. Foxes have the first hammer; Herons deliver first. Tied matches continue into extra ends until an end produces a leader.
-- Use the end summary to inspect distances and hammer ownership before starting the next end. Final results offer a rematch. Pause and rules are available from the toolbar.
+- Choose **4, 6 or 8 ends** and which team has the **first hammer**. Defaults are six ends and Foxes hammer, with Herons delivering first. Solo difficulty is disabled in hot-seat mode. Rematches retain these settings. Tied matches continue into extra ends until an end produces a leader.
+- The end summary explains the score, steal or blank and the resulting hammer transfer. Inspect distances or replay the last shot before continuing. Crowded distance lists scroll inside the summary instead of overflowing. Final results offer a rematch. Pause and rules are available from the toolbar.
 
 ## Controls
 
@@ -44,7 +45,10 @@ The design space is 1280 × 720 and scales uniformly with letterboxing. The main
 | Presets | Guard / Draw / Hit buttons | 1 guard, 2 draw, 3 takeout |
 | Spin | Rotation button or right-click the sheet | Q out-turn, E in-turn, R toggle |
 | Deliver | Deliver stone button | Enter |
+| Ask skip | Ask skip button; press again to cancel | T |
 | Sweep while rolling | Hold the ice or the **Hold to Sweep** button | Hold Space, including after clicking a control |
+| Last-shot replay | Replay toolbar button, or Replay last shot in the end summary | B |
+| Close replay | Close button | Escape, Enter, B or P; closing never delivers or advances the end |
 | Measurements | Measure button | V |
 | Pause / resume | Pause button | P or Escape |
 | Rules / close rules | Rules button / Back to the ice | H; Enter also closes the handbook |
@@ -53,12 +57,29 @@ The design space is 1280 × 720 and scales uniformly with letterboxing. The main
 
 Selecting **Hit** keeps takeout weight when clicking a new target. Selecting Guard or Draw restores click-to-weight aiming. The slider measures the nominal distance an unbrushed shot would travel, not an arbitrary power percentage.
 
-The dashed forecast uses the same collision-aware physics as live play. The faint teal alternative shows continuous brushing starting at 30 meters, so it illustrates extra carry and a straighter line. Actual results depend on when you brush. A normal delivery compresses the physical flight into roughly a few seconds; changing playback pace does not change physics. Leaving the window or hiding the tab pauses an active turn.
+Fine aiming and weight adjustments unlock sound without playing a UI click for every increment.
+
+## Tactical reading, telemetry and replay
+
+- **Before release:** blue dashes/rings show no brushing; teal shows brushing continuously from 30 meters. The **Shot outlook** comparison reuses these simulations, applies the real adjudication rules, and reports score, removals, draw/guard/hit classification and FGZ/hog/out warnings. Team-colored arrows show displaced stones. Protected opponent guards are individually marked; the badge counts how many of the first five throws remain. A short strategy line identifies hammer and the plan for two, a blank, a steal, a lead or the final/extra end.
+- **Ask skip:** runs the legal search cooperatively and sets aim, weight and turn without delivering. Manual aim, weight or spin adjustments cancel a pending request, as does a turn change. You remain responsible for pressing Deliver or Enter.
+- **While rolling:** blue projects rest if brushing stops now; teal projects another **1.5 seconds of brushing**, then rest. Both use the shared live integrator and are throttled/cached rather than recomputed at every physics substep. Gold accents identify projected scoring deliveries. Live overlays are absent on the setup screen.
+- **Delivery telemetry:** actual speed in m/s, release weight, spin/curl direction, release-to-far-hog split, brushing time and projected adjudicated score. Carry is the signed along-sheet difference between the original unbrushed resting position and the present no-more-brushing forecast. No brushing means exactly zero carry; an adjudicated removal makes positional carry unavailable. Collisions can change the result or make the difference negative. The overview strip follows speed and distance from the hack.
+- **After rest:** the previous delivery's hits, brushing and score remain in a separate compact line, with the full outcome available on hover. This never replaces current tactical instructions, skip calls or rule warnings.
+- **Replay:** a bounded recording of the latest actual delivery, with brushing, impacts and its final adjudicated board. Replay is render-only: it never simulates a new outcome or changes stones, score, turn, hammer, end or aim. AI and live simulation freeze during replay, including on solo AI turns. Replay is silent to avoid duplicating live cues; it is unavailable while rolling or before a recording exists. New matches, fresh ends and Home clear the recording.
+
+A normal delivery compresses the physical flight into a few seconds; changing playback pace does not change physics. Leaving the window or hiding the tab pauses an active turn.
+
+## Procedural rink sound
+
+All foley is synthesized locally with Web Audio: speed-filtered granite rumble and fine pebble crackle, alternating textured broom strokes, a soft handle/release transient, low collision knocks with short inharmonic granite ringing, and gentle hog/foul/out cues. End, steal, blank and victory effects are distinct. Sliding follows the fastest active moving stone, including a struck stone after the shooter stops; optional stereo panning follows sheet position with a mono fallback.
+
+Every voice routes through one master gain and compressor. Only a user gesture creates/resumes the AudioContext. Mute immediately silences loops and cancels scheduled one-shots, including delayed effects; the preference is safely retained in localStorage when available. Continuous loops allocate no nodes per frame, one-shots are capped and disconnected on completion, and unavailable audio/storage never prevents play. There is no soundtrack or downloaded audio.
 
 ## Rules implemented
 
 1. **Eight stones per team per end**, delivered alternately. The hammer is the last-stone advantage and remains explicitly visible on the board.
-2. **Five-rock Free Guard Zone:** during the first five deliveries, an opponent's guard between the far hog and tee lines, outside the house, cannot be removed. The protected zone is hatched and labeled. A violation removes the delivered stone and restores every earlier stone to its pre-delivery position.
+2. **Five-rock Free Guard Zone:** during the first five deliveries, an opponent's guard between the far hog and tee lines, outside the house, cannot be removed. The protected zone is hatched, protected opponent guards are highlighted, and remaining protected throws are counted. A violation removes the delivered stone and restores every earlier stone to its pre-delivery position.
 3. **Hogged stones:** an untouched delivery must fully cross the far hog line. A stone that makes contact with another stone is exempt.
 4. **Out of play:** touching a side board, or passing completely beyond the back line, removes a stone. The back-line test uses the trailing edge of the stone.
 5. **Biting counts:** a stone whose edge touches the 12-foot house is in the house.
@@ -79,10 +100,15 @@ Everything shipped to the browser is under `game/`:
 | `collisions.js` | Equal-mass momentum transfer and overlap separation |
 | `curling-rules.js` | House / guard classification, scoring, delivery adjudication and hammer changes |
 | `delivery.js` | Curl-compensated launches and unswept / swept trajectory simulation |
+| `shot-telemetry.js` | Cached live counterfactuals, honest brushing carry, speed / hog split and last-delivery reports |
+| `tactical-forecast.js` | Adjudicated preview comparison, projected scoring, hammer strategy and cancellable cooperative skip advice |
+| `forecast-overlay.js` | Deterministic obstacle-aware card / diameter-key placement and readable two-option forecast legend |
+| `shot-replay.js` | Bounded actual-motion recording, brushing / impacts, adjudicated final state and non-destructive playback |
 | `match.js` | Alternating deliveries, end history, totals, regulation and extra-end state machine |
-| `skip-ai.js` | Candidate generation, cooperative simulation search, evaluation and AI brushing |
+| `skip-ai.js` | Legal candidate search, doubles, difficulty errors, Veteran refinement and AI brushing |
 | `input.js` | Pointer aiming, click-to-weight, keyboard input and hold-to-sweep input |
-| `audio.js` | Gesture-unlocked procedural rink foley and mute state |
+| `audio.js` | Gesture-unlocked layered foley, panning, bounded voices, master compression and persisted mute |
+| `delivery-sounds.js` | Live release / hog / foul / out / result events and fastest-stone slide selection |
 | `drawing.js` | Canvas primitives and meter / screen transforms |
 | `rink-renderer.js` | Cached alpine rink, circular houses, guard highlighting, previews and overview strip |
 | `stone-renderer.js` | Granite texture, shadows, colored rotating handles and stone numbers |
@@ -101,10 +127,10 @@ Everything shipped to the browser is under `game/`:
 
 | Filename | Query | State |
 | --- | --- | --- |
-| `1-play.jpg` | `?shot=play&seed=1` | End-three delivery mid-brush, long vivid trail, brooms, shavings and both teams' stones |
-| `2-house.jpg` | `?shot=house&seed=1` | Fourteen-stone late-end position, measured scoring rings and a decisive takeout forecast |
-| `3-start.jpg` | `?shot=start&seed=1` | Opening-end exhibition behind mode / end-count setup, with both teams and a brush trail |
-| `4-end.jpg` | `?shot=end&seed=1` | Sixteen-stone end summary, a two-point steal, stone distances, current and next hammer |
+| `1-play.jpg` | `?shot=play&seed=1` | End-three live delivery, honest telemetry, stop/continue forecast comparison, vivid brushing and both teams |
+| `2-house.jpg` | `?shot=house&seed=1` | Fourteen-stone late end, unobstructed guard, adjudicated takeout comparison and current tactical instructions |
+| `3-start.jpg` | `?shot=start&seed=1` | Opponent / difficulty / length / first-hammer setup, both teams and brush history; no live forecast overlay |
+| `4-end.jpg` | `?shot=end&seed=1` | Sixteen-stone summary, two-point steal, distances and explicit hammer-transfer explanation |
 
 For example, load `http://localhost:8080/?shot=play&seed=1`. Each scene is frozen after rendering, sets `window.__shotReady = true`, and sets `data-shot-ready="true"` on the root HTML element. The real renderer, real stone geometry and real integrated brush history are used; the fixtures do not load image stand-ins. The `seed` controls procedural texture and handle angles. Without `shot`, the game is interactive.
 
@@ -125,7 +151,14 @@ for file in game/src/*.js; do node --check "$file" || exit 1; done
 node --check main.ts
 ```
 
-The development verification covers curl signs, sweeping carry and straightening, impact transfer and tunneling, hog / back / board removal, five-rock restoration, house biting, scoring and hammer changes, complete AI matches, staged stone separation, and keyboard / pointer interactions. Chrome is not required for these module and DOM/Canvas-harness tests; pixel-level capture and layout confirmation still require a working browser.
+Run the browser-free regression suite:
+
+```sh
+node --test tests/*.mjs
+git diff --check
+```
+
+The suite covers curl and sweeping, impact transfer, boundaries, FGZ restoration, scoring/hammer, cooperative AI, difficulty and safe execution errors, telemetry and forecast cache accuracy, advice cancellation, read-only replay, feedback priority, free-area annotation placement, result explanations, keyboard semantics and audio event wiring. A mock AudioContext verifies synthesis layers, speed/filter/pan response, master/compressor routing, immediate mute of scheduled voices, storage failures, lazy unlock, bounded allocations and cleanup. Chrome is not required for these module and DOM/Canvas tests; pixel-level capture and final layout checks still require a browser. The existing three remote badges remain documentation-only.
 
 ## License
 

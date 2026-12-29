@@ -4,7 +4,8 @@ import { createRandom } from './random.js';
 import { circle, line, roundRect, text, label, toSheet } from './drawing.js';
 import { drawStone } from './stone-renderer.js';
 import { drawSweep } from './sweep-effects.js';
-import { scoreEnd } from './curling-rules.js';
+import { scoreEnd, deliveryContext } from './curling-rules.js';
+import { drawForecastCard, drawRingKey, FORECAST_COLORS } from './forecast-overlay.js';
 function pine(c, x, y, size, color) {
   c.fillStyle = color;
   c.fillRect(x - size * 0.025, y - size * 0.05, size * 0.05, size * 0.7);
@@ -80,9 +81,7 @@ export function createRinkRenderer(seed) {
   for (const [y, label] of [[ICE.hog, 'HOG LINE'], [ICE.tee, 'TEE'], [ICE.back, 'BACK LINE']]) {
     const p = toSheet(0, y); text(c, label, p.x, 625, 11, '#bed1c4', 'center', 'Arial', 'bold');
   }
-  label(c, '12 ft', button.x + 122, 510, 11, '#416572');
-  label(c, '8 ft', button.x + 84, 466, 11, '#416572');
-  label(c, '4 ft', button.x + 31, 436, 11, '#814e41');
+
   lantern(c, 64, 156); lantern(c, 948, 156);
   return {
     draw(ctx, app) {
@@ -93,6 +92,14 @@ export function createRinkRenderer(seed) {
       if (m.delivered < 5 && ['aim', 'rolling'].includes(m.phase)) drawGuardZone(ctx, iceTop, iceBottom);
       drawSweep(ctx, app.effects, active, app.sweeping, app.time);
       if (app.screen === 'game' && m.phase === 'aim' && app.preview) drawPreview(ctx, app);
+      if (app.screen === 'game' && m.phase === 'rolling' && app.telemetry?.dry) drawLiveForecast(ctx, app.telemetry);
+      const protectedIds = m.phase === 'rolling' ? m.context?.protectedIds ?? []
+        : m.phase === 'aim' ? deliveryContext(m.stones, m.current, m.delivered + 1).protectedIds : [];
+      for (const s of m.stones) if (s.active && protectedIds.includes(s.id)) {
+        const p = toSheet(s.x, s.y);
+        circle(ctx, p.x, p.y, 20, '#f5d58c50', '#986b20', 2);
+        label(ctx, 'FGZ', p.x, p.y - 25, 10, '#674716', 'center');
+      }
       const score = scoreEnd(m.stones);
       if (app.measure || m.phase === 'end' || m.phase === 'finished') {
         for (const s of score.ranked.slice(0, 5)) {
@@ -104,6 +111,8 @@ export function createRinkRenderer(seed) {
       for (const s of m.stones) if (s.active) {
         const p = toSheet(s.x, s.y); drawStone(ctx, s, p.x, p.y, VIEW.scale, score.scoring.includes(s.id));
       }
+      drawRingKey(ctx, app);
+      if (app.screen === 'game') drawForecastCard(ctx, app);
       ctx.restore();
       drawOverview(ctx, app);
     },
@@ -115,14 +124,14 @@ function drawPreview(c, app) {
   if (brushed) {
     c.save(); c.setLineDash([2, 7]); c.beginPath();
     brushed.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
-    c.strokeStyle = '#158d9690'; c.lineWidth = 2.5; c.stroke(); c.setLineDash([]);
+    c.strokeStyle = FORECAST_COLORS.brushed; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
     const stop = toSheet(brushed.stop.x, brushed.stop.y);
-    circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, '#49cdb22a', '#1b8e8a80', 1);
+    circle(c, stop.x, stop.y, ICE.radius * VIEW.scale + 4, '#49cdb21a', FORECAST_COLORS.brushed, 2);
     c.restore();
   }
   c.save(); c.setLineDash([4, 6]); c.beginPath();
   preview.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
-  c.strokeStyle = team.dark + 'ac'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
+  c.strokeStyle = FORECAST_COLORS.dry; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
   for (const d of preview.displaced || []) {
     const from = toSheet(d.fromX, d.fromY), to = toSheet(d.toX, d.toY);
     const color = TEAMS[d.team].dark + 'c0', angle = Math.atan2(to.y - from.y, to.x - from.x);
@@ -147,10 +156,7 @@ function drawPreview(c, app) {
   line(c, target.x + 10, target.y, target.x + 21, target.y, '#7e6947', 1);
   line(c, target.x, target.y - 21, target.x, target.y - 10, '#7e6947', 1);
   line(c, target.x, target.y + 10, target.x, target.y + 21, '#7e6947', 1);
-  circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, team.color + '30', team.dark, 1.5);
-  label(c, preview.active ? 'PROJECTED REST' : 'OUT OF PLAY', Math.min(870, Math.max(150, stop.x)), Math.min(574, stop.y + 37), 11, '#264d59', 'center');
-  roundRect(c, 76, 563, 330, 25, 6, '#eff2dbed', '#526b6570');
-  label(c, 'DASHED: NO BRUSH  /  TEAL: BRUSH FROM 30 m', 86, 580, 11, '#264d59');
+  circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, team.color + '20', FORECAST_COLORS.dry, 2);
   c.restore();
 }
 function drawOverview(c, app) {
@@ -175,8 +181,25 @@ function drawOverview(c, app) {
   }
   c.restore();
   label(c, '41.8 m', 942, 653, 13, COLORS.cream, 'right');
-  label(c, m.phase === 'rolling' ? 'IN MOTION' : 'TACTICAL VIEW ↗', 942, 675, 11, COLORS.gold, 'right');
+  const live = app.telemetry;
+  label(c, m.phase === 'rolling' && live ? `${live.speed.toFixed(2)} m/s · ${live.distance.toFixed(1)} m` : 'TACTICAL VIEW ↗', 942, 675, 11, COLORS.gold, 'right');
 }
+function drawLiveForecast(c, telemetry) {
+  for (const [i, projection] of [telemetry.dry, telemetry.brushed].entries()) {
+    const color = i ? FORECAST_COLORS.brushed : FORECAST_COLORS.dry;
+    c.save(); c.setLineDash([3, 5]); c.beginPath();
+    projection.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+    c.strokeStyle = color; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
+    const s = projection.stone;
+    if (s) {
+      const p = toSheet(s.x, s.y);
+      circle(c, p.x, p.y, i ? 17 : 13, s.active ? color + '16' : null, color, 2);
+      if (projection.outcome?.score.scoring.includes(s.id)) circle(c, p.x, p.y, i ? 21 : 19, null, '#a67a24', 1);
+    }
+    c.restore();
+  }
+}
+
 function drawGuardZone(c, top, bottom) {
   const hog = toSheet(0, ICE.hog).x, tee = toSheet(0, ICE.tee).x;
   c.save(); c.beginPath(); c.rect(hog, top, tee - hog, bottom - top); c.clip();

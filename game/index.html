@@ -12,6 +12,7 @@
 <div id="stage">
   <canvas id="game" width="1280" height="720" aria-label="Emberfrost Curling Club: overhead tactical sheet, full-sheet overview and brass match scoreboard"></canvas>
   <nav id="toolbar" aria-label="Game controls">
+    <button data-action="replay" id="replay" title="Watch last delivery (B)" disabled>Replay B</button>
     <button data-action="speed" id="speed" title="Change playback speed">Pace 1×</button>
     <button data-action="measure" id="measure" title="Show measurement rings (V)">Measure</button>
     <button data-action="mute" id="mute" title="Mute sound (M)" aria-pressed="false">Sound on</button>
@@ -29,18 +30,24 @@
     <div class="presets" role="group" aria-label="Weight presets">
       <button data-action="preset" data-value="guard">1 Guard</button><button data-action="preset" data-value="draw">2 Draw</button><button data-action="preset" data-value="hit">3 Hit</button>
     </div>
-    <div class="spin-row"><span>ROTATION</span><button data-action="spin" id="spin" title="Toggle spin (Q / E / R or right-click)">↻ In-turn</button></div>
+    <div class="spin-row"><button data-action="advice" id="advice" title="Ask skip for a legal shot (T)">Ask skip T</button><button data-action="spin" id="spin" title="Toggle spin (Q / E / R or right-click)">↻ In-turn</button></div>
     <button class="primary" data-action="deliver" id="deliver">Deliver stone <span>↵</span></button>
     </div>
     <div id="rolling-controls" hidden>
-      <p class="brush-intro">Less friction. More carry. Less curl.</p>
+      <div id="live-telemetry" class="live-telemetry" aria-label="Live delivery telemetry"></div>
       <button id="sweep" class="sweep-button" type="button" aria-label="Press and hold to sweep" aria-pressed="false">HOLD TO SWEEP<span>or hold Space / mouse on ice</span></button>
       <p id="brush-state" class="brush-state">The pebble is yours.</p>
     </div>
     <div id="review-controls" hidden><p class="review-copy">All sixteen stones are delivered.<br>Review the button measurements, then continue with the end summary.</p></div>
     <p id="feedback" role="status" aria-live="polite">Choose a line. Trust the ice.</p>
+    <p id="last-delivery" hidden aria-label="Previous delivery statistics"></p>
   </section>
   <section id="menu" class="menu" aria-label="Match setup"></section>
+  <section id="replay-controls" hidden aria-label="Last shot replay">
+    <strong>REPLAY · LAST DELIVERY</strong><span id="replay-progress"></span>
+    <button data-action="close-replay">Close · Esc / Enter</button>
+    <progress id="replay-bar" max="1" value="0" aria-label="Replay progress"></progress>
+  </section>
   <p id="status" class="sr-only" role="status" aria-live="polite"></p>
 </div>
 <script type="module" src="./src/main.js"></script>
