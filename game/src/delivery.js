@@ -36,6 +36,15 @@ export function previewShot(stones, spec, team = 0, swept = false) {
     if (++sample % 7 === 0 && stone.active) path.push({ x: stone.x, y: stone.y });
   }
   path.push({ x: stone.x, y: stone.y });
-  return { path, stop: { x: stone.x, y: stone.y }, active: stone.active, stones: copy };
+  const displaced = [];
+  const after = new Map(copy.map(s => [s.id, s]));
+  for (const before of stones) {
+    const s = after.get(before.id);
+    if (Math.hypot(s.x - before.x, s.y - before.y) > 0.04 || before.active && !s.active) {
+      displaced.push({ id: before.id, team: before.team, number: before.number,
+        fromX: before.x, fromY: before.y, toX: s.x, toY: s.y, active: s.active });
+    }
+  }
+  return { path, stop: { x: stone.x, y: stone.y }, active: stone.active, stones: copy, displaced };
 }
 export const defaultShot = () => ({ aimX: 0, aimY: ICE.tee, weight: ICE.tee + 0.09, spin: 1, kind: 'draw', call: 'Draw to the button' });

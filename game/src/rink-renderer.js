@@ -83,7 +83,7 @@ export function createRinkRenderer(seed) {
   label(c, '12 ft', button.x + 122, 510, 11, '#416572');
   label(c, '8 ft', button.x + 84, 466, 11, '#416572');
   label(c, '4 ft', button.x + 31, 436, 11, '#814e41');
-  lantern(c, 76, 158); lantern(c, 938, 158);
+  lantern(c, 64, 156); lantern(c, 948, 156);
   return {
     draw(ctx, app) {
       ctx.drawImage(cache, 0, 0);
@@ -123,6 +123,24 @@ function drawPreview(c, app) {
   c.save(); c.setLineDash([4, 6]); c.beginPath();
   preview.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
   c.strokeStyle = team.dark + 'ac'; c.lineWidth = 2; c.stroke(); c.setLineDash([]);
+  for (const d of preview.displaced || []) {
+    const from = toSheet(d.fromX, d.fromY), to = toSheet(d.toX, d.toY);
+    const color = TEAMS[d.team].dark + 'c0', angle = Math.atan2(to.y - from.y, to.x - from.x);
+    c.setLineDash([5, 4]); line(c, from.x, from.y, to.x, to.y, color, 2); c.setLineDash([]);
+    c.beginPath(); c.moveTo(to.x, to.y);
+    c.lineTo(to.x - 9 * Math.cos(angle) + 4 * Math.sin(angle), to.y - 9 * Math.sin(angle) - 4 * Math.cos(angle));
+    c.lineTo(to.x - 9 * Math.cos(angle) - 4 * Math.sin(angle), to.y - 9 * Math.sin(angle) + 4 * Math.cos(angle));
+    c.closePath(); c.fillStyle = color; c.fill();
+    if (d.active) {
+      circle(c, to.x, to.y, ICE.radius * VIEW.scale, TEAMS[d.team].color + '20', color, 2);
+    } else {
+      // Keep removals readable just inside the clipped side boards or back edge.
+      const x = Math.max(76, Math.min(938, to.x));
+      const y = Math.max(VIEW.originY - ICE.halfWidth * VIEW.scale + 10, Math.min(VIEW.originY + ICE.halfWidth * VIEW.scale - 10, to.y));
+      circle(c, x, y, 9, '#eff2dbe8', color, 1);
+      label(c, '×', x, y + 6, 20, TEAMS[d.team].dark, 'center');
+    }
+  }
   const target = toSheet(spec.aimX, spec.aimY), stop = toSheet(preview.stop.x, preview.stop.y);
   circle(c, target.x, target.y, 15, null, '#947b4c90', 1);
   line(c, target.x - 21, target.y, target.x - 10, target.y, '#7e6947', 1);
@@ -131,7 +149,8 @@ function drawPreview(c, app) {
   line(c, target.x, target.y + 10, target.x, target.y + 21, '#7e6947', 1);
   circle(c, stop.x, stop.y, ICE.radius * VIEW.scale, team.color + '30', team.dark, 1.5);
   label(c, preview.active ? 'PROJECTED REST' : 'OUT OF PLAY', Math.min(870, Math.max(150, stop.x)), Math.min(574, stop.y + 37), 11, '#264d59', 'center');
-  label(c, 'DASHED: NO BRUSH  /  TEAL: BRUSH FROM 30 m', 82, 580, 11, '#39646b');
+  roundRect(c, 76, 563, 330, 25, 6, '#eff2dbed', '#526b6570');
+  label(c, 'DASHED: NO BRUSH  /  TEAL: BRUSH FROM 30 m', 86, 580, 11, '#264d59');
   c.restore();
 }
 function drawOverview(c, app) {

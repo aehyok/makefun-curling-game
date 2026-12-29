@@ -21,7 +21,7 @@ export function createMenus(dispatch) {
     set('turn-label', review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
     set('team-label', review ? m.phase === 'finished' ? 'Match complete' : `End ${m.end} complete` : t.name);
     document.getElementById('team-label').style.color = t.light;
-    set('stone-label', review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'First stones'}`);
+    set('stone-label', review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
     document.getElementById('aim-controls').hidden = rolling || review;
     document.getElementById('rolling-controls').hidden = !rolling;
     document.getElementById('review-controls').hidden = !review;

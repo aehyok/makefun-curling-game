@@ -1,10 +1,14 @@
 // A bounded world-space history, rendered as translucent polished ice and kicked-up shavings.
 import { toSheet, line, circle } from './drawing.js';
 export function createSweepEffects() {
-  const trail = [];
+  const trail = [], impacts = [];
   return {
-    trail,
-    clear() { trail.length = 0; },
+    trail, impacts,
+    clear() { trail.length = 0; impacts.length = 0; },
+    addImpact(x, y, force, time) {
+      impacts.push({ x, y, force: Math.min(3.5, force), time });
+      if (impacts.length > 12) impacts.shift();
+    },
     add(s, time, sweeping) {
       if (!s?.active || !sweeping) return;
       const last = trail.at(-1);
@@ -14,6 +18,32 @@ export function createSweepEffects() {
       }
     },
   };
+}
+export function drawImpacts(c, effects, time) {
+  c.save(); c.lineCap = 'round'; c.shadowBlur = 0;
+  for (const impact of effects.impacts) {
+    const age = time - impact.time;
+    if (age < 0 || age >= 0.55) continue;
+    const phase = age / 0.55, fade = (1 - phase) ** 2;
+    const strength = impact.force / 3.5, p = toSheet(impact.x, impact.y);
+    const reach = 18 + strength * 38, radius = 5 + Math.sqrt(phase) * reach;
+    c.globalAlpha = fade;
+    circle(c, p.x, p.y, radius, null, '#257791', 2.5);
+    circle(c, p.x, p.y, radius - 2, null, '#ecffff', 1.2);
+    circle(c, p.x, p.y, 3 + phase * reach * 0.62, null, '#8edbee', 1);
+    // Stable radial shards: no random calls, particle allocations or simulation work per frame.
+    for (let i = 0; i < 16; i++) {
+      const angle = i * 2.399 + impact.x * 0.7 + impact.y;
+      const dx = Math.cos(angle), dy = Math.sin(angle);
+      const distance = 8 + phase * reach * (0.55 + (i % 5) * 0.17);
+      const length = (2 + strength * 5) * (1 - phase);
+      const x = p.x + dx * distance, y = p.y + dy * distance;
+      line(c, x, y + 1, x + dx * length, y + dy * length + 1, '#397d99', 2);
+      line(c, x, y, x + dx * length, y + dy * length, i % 3 ? '#f4ffff' : '#93e3ff', 1.2);
+      if (i % 4 === 0) circle(c, x, y, 1.6 * (1 - phase), '#ffffff');
+    }
+  }
+  c.restore();
 }
 export function drawSweep(c, effects, stone, sweeping, time) {
   const points = effects.trail.map(p => ({ ...toSheet(p.x, p.y), age: time - p.time }));
@@ -54,4 +84,5 @@ export function drawSweep(c, effects, stone, sweeping, time) {
     }
   }
   c.restore();
+  drawImpacts(c, effects, time);
 }

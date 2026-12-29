@@ -34,17 +34,17 @@ export function drawHud(c, app) {
   }
   line(c, 1164, 51, 1164, 122, '#a2966260', 1);
   label(c, 'TOTAL', 1203, 66, 11, COLORS.gold, 'center');
-  label(c, m.end > m.ends ? `EXTRA END ${m.end - m.ends}` : `END ${m.end} OF ${m.ends}`, 35, 151, 19, '#ffdfa2');
-  label(c, `HAMMER: ${TEAMS[m.hammer].name.toUpperCase()}`, 195, 151, 15, '#eee2c4');
-  label(c, 'STONES LEFT', 533, 152, 13, '#e0d2ad');
+  label(c, m.end > m.ends ? `EXTRA END ${m.end - m.ends}` : `END ${m.end} OF ${m.ends}`, 104, 151, 19, '#ffdfa2');
+  label(c, `HAMMER: ${TEAMS[m.hammer].name.toUpperCase()}`, 248, 151, 15, '#eee2c4');
+  label(c, 'STONES LEFT', 512, 152, 13, '#e0d2ad');
   for (let t = 0; t < 2; t++) {
-    const x = 662 + t * 294;
+    const x = t === 0 ? 628 : 984, dots = x + (t === 0 ? 92 : 100);
     label(c, `${TEAMS[t].short} ${8 - m.used[t]}`, x, 152, 15, TEAMS[t].light);
-    for (let i = 0; i < 8; i++) circle(c, x + 98 + i * 16, 147, 4.5, i < 8 - m.used[t] ? TEAMS[t].color : '#203b40', '#9cb5a750', .8);
+    for (let i = 0; i < 8; i++) circle(c, dots + i * 15, 147, 4.5, i < 8 - m.used[t] ? TEAMS[t].color : '#203b40', '#9cb5a750', .8);
   }
-  const phaseLabel = app.sweeping ? 'SWEEP!  MORE CARRY · LESS CURL' : m.phase === 'rolling' ? 'STONE IN MOTION · HOLD SPACE TO BRUSH' : 'CLICK TO AIM · ENTER TO DELIVER';
+  const phaseLabel = app.sweeping ? `SWEEP!  +${Math.max(0.4, m.sweepTime * 1.15).toFixed(1)} m CARRY · LESS CURL` : m.phase === 'rolling' ? 'STONE IN MOTION · HOLD SPACE TO BRUSH' : 'CLICK TO AIM · ENTER TO DELIVER';
   if (app.screen === 'game' && ['aim', 'rolling'].includes(m.phase)) {
-    roundRect(c, 80, 207, 352, 32, 16, app.sweeping ? '#114f58ed' : '#eff2dbd9', '#4d7b7c70');
+    roundRect(c, 80, 207, 376, 32, 16, app.sweeping ? '#114f58ed' : '#eff2dbd9', '#4d7b7c70');
     circle(c, 97, 223, 4, app.sweeping ? '#b4ffe7' : '#48717a');
     label(c, phaseLabel, 109, 227, 12, app.sweeping ? '#d8fff2' : '#305b65');
   }
@@ -77,6 +77,9 @@ function drawInset(c, m) {
     label(c, `#${s.number}  ${s.distance.toFixed(2)} m`, 1139, py, 12, score.scoring.includes(s.id) ? '#ffe0a0' : '#b6ccc1');
   }
   if (!score.ranked.length) text(c, 'Bite the house', 1126, 603, 12, '#a8c1b5');
-  line(c, 1020, 665, 1058, 665, '#284653', 2);
-  text(c, '0.5 m', 1066, 669, 10, '#284653');
+  roundRect(c, 1004, 658, 98, 18, 9, '#10252be0', '#526b65');
+  line(c, 1014, 667, 1052, 667, '#e6f0e4', 2);
+  line(c, 1014, 664, 1014, 670, '#e6f0e4', 1);
+  line(c, 1052, 664, 1052, 670, '#e6f0e4', 1);
+  text(c, '0.5 m', 1060, 671, 10, '#e6f0e4');
 }

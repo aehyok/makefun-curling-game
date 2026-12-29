@@ -16,7 +16,7 @@ export function stageShot(app, name, seed) {
     m.end = 1; m.hammer = 0; m.current = 1; m.history = []; m.totals = [0, 0];
     placements = [[0, .35, 38.12], [1, -.3, 38.58], [0, .65, 35.5], [1, -.4, 34.2]];
   } else if (name === 'house') {
-    placements.push([0, 1.3, 37.5], [1, -.15, 39.45], [0, -1.25, 36.4], [1, 1.4, 39.3], [0, -1.65, 38.1], [1, -1.5, 39.6]);
+    placements.push([0, 1.3, 37.5], [1, -.15, 39.45], [0, -1.25, 36.4], [1, 1.4, 39.3], [0, -1.65, 38.1]);
   } else if (name === 'end') {
     // Sixteen distinct, legally separated stones; Foxes steal two against the Herons' hammer.
     placements = [[0, .12, 38.34], [0, .46, 38.55], [1, -.72, 38.5], [1, -.38, 37.54],
@@ -35,14 +35,22 @@ export function stageShot(app, name, seed) {
   app.effects.clear();
   // Resting fixtures still retain a physically integrated brush history, not a drawn fake curve.
   const rolling = name === 'play' || name === 'start';
-  traceBrushDelivery(rolling ? m : createMatch(), app, rolling ? 36.65 : 37.4);
+  if (name === 'house') {
+    // Herons' seventh is a real, clean brushed draw. Its settled stone anchors the
+    // visible trail, leaving the upper port clear for the Foxes' controlled hit.
+    m.current = 1;
+    app.aim = { ...defaultShot(), aimX: 1.8, aimY: 39.1, weight: 36.5, spin: 1 };
+    traceBrushDelivery(m, app, Infinity);
+  } else {
+    traceBrushDelivery(rolling ? m : createMatch(), app, rolling ? 36.65 : 37.4);
+  }
   app.sweeping = rolling;
   if (name === 'play') { m.message = 'Called shot: draw around the corner guard. Hold SPACE to keep brushing.'; return; }
   if (name === 'start') { app.screen = 'start'; return; }
   if (name === 'house') {
     m.phase = 'aim';
-    app.aim = { ...defaultShot(), aimX: -.34, aimY: 38.58, weight: 51, spin: -1, kind: 'hit', call: 'Takeout through the port' };
-    m.message = 'Two stones left. The button belongs to the Foxes — for now.'; app.measure = true;
+    app.aim = { ...defaultShot(), aimX: -.63, aimY: 37.82, weight: 46.5, spin: -1, kind: 'hit', call: 'Hit & stick through the port' };
+    m.message = 'Two stones left. Controlled takeout: move the Herons and hold the house.'; app.measure = true;
   } else {
     m.phase = 'end';
     m.summary = scoreEnd(m.stones);

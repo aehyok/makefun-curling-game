@@ -124,7 +124,10 @@ function frame(now) {
         while (accumulator >= 1 / 90 && m.phase === 'rolling') {
           const ai = m.mode === 'solo' && m.current === 1;
           app.sweeping = ai ? aiShouldSweep(m) : input.sweeping();
-          const result = advanceMatch(m, 1 / 90, app.sweeping, force => audio.clack(force));
+          const result = advanceMatch(m, 1 / 90, app.sweeping, (force, a, b) => {
+            audio.clack(force);
+            app.effects.addImpact((a.x + b.x) / 2, (a.y + b.y) / 2, force, app.time);
+          });
           const active = m.stones.find(s => s.id === m.activeId);
           app.effects.add(active, app.time, app.sweeping);
           accumulator -= 1 / 90;

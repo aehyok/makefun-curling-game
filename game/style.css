@@ -35,7 +35,7 @@ button.primary { background: linear-gradient(#f2d99f, #cbaa6c); border: 1px soli
 .brush-state { color: #d0e6d4; font: bold 11px/17px Arial, sans-serif; margin: 12px 0; }
 .review-copy { color: #d0ddcc; font: 15px/23px Georgia, serif; margin: 16px 0; }
 #delivery-panel.sweeping { border-color: #69bbaa; box-shadow: 0 0 25px #50d4b41a; }
-.menu { position: absolute; left: 82px; top: 232px; width: 438px; padding: 18px; background: linear-gradient(130deg, #183337fa, #13292ffa); border: 1px solid #c1a36d; border-radius: 8px; box-shadow: 0 14px 40px #0c20274d; }
+.menu { position: absolute; left: 68px; top: 232px; width: 438px; padding: 18px; background: linear-gradient(130deg, #183337fa, #13292ffa); border: 1px solid #c1a36d; border-radius: 8px; box-shadow: 0 14px 40px #0c20274d; }
 .menu[hidden] { display: none; }
 .menu h1 { font: normal 28px/34px Georgia, serif; color: #f6e6c4; margin: 6px 0 8px; }
 .menu .intro { font: 12px/18px Arial, sans-serif; color: #bfd0c1; margin: 0 0 8px; }
@@ -45,8 +45,8 @@ button.primary { background: linear-gradient(#f2d99f, #cbaa6c); border: 1px soli
 .menu .start-row { margin-top: 12px; margin-bottom: 0; }
 .menu .start-row .primary { flex: 2; }
 .menu .fine { margin: 8px 0 0; font-size: 11px; line-height: 14px; color: #a8c2b3; }
-.menu.start { height: 334px; }
-.menu.help { top: 182px; width: 474px; height: 414px; padding: 16px; }
+.menu.start { top: 196px; height: 334px; }
+.menu.help { top: 196px; width: 474px; height: 414px; padding: 16px; }
 .menu.help h1 { font-size: 24px; line-height: 28px; }
 .rules-grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 82px); gap: 8px 16px; }
 .rules-grid p { font-size: 12px; line-height: 16px; margin: 0; color: #c0d0c2; }
@@ -58,7 +58,7 @@ button.primary { background: linear-gradient(#f2d99f, #cbaa6c); border: 1px soli
 .distance-row { display: flex; align-items: center; justify-content: space-between; color: #c6d4c8; font-size: 11px; line-height: 21px; height: 22px; border-bottom: 1px solid #46605c66; font-variant-numeric: tabular-nums; }
 .distance-row .scoring { color: #ffe1a0; font-weight: bold; }
 .distance-row i { display: inline-block; width: 7px; height: 7px; border-radius: 100%; margin-right: 7px; }
-.menu.summary { top: 176px; height: 420px; }
+.menu.summary { top: 196px; height: 400px; padding: 15px 19px; }
 .hammer-pair { font-size: 10px; line-height: 18px; color: #c2ccba; margin-bottom: 10px; }
 .hammer-pair > div { display: flex; justify-content: space-between; gap: 6px; }
 .hammer-pair strong { color: #ffe0a0; font-size: 12px; }

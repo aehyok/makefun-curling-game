@@ -13,27 +13,54 @@ export function candidateShots(m) {
     .sort((a, b) => buttonDistance(a) - buttonDistance(b)).slice(0, 4);
   for (const s of threats) {
     add(s.x, s.y, 51, 'Takeout · ' + (s.number ?? 'opponent'));
+    add(s.x, s.y, 46.5, 'Hit & stick · ' + (s.number ?? 'opponent'));
+    add(s.x, s.y, 52.5, 'Peel takeout · ' + (s.number ?? 'opponent'));
     add(s.x, s.y - ICE.radius * 2 - 0.035, s.y - ICE.radius * 2 + 0.05, 'Freeze onto the shot stone');
+  }
+  if (scoreEnd(m.stones).team === 1 - m.current) {
+    for (const s of m.stones) {
+      if (!s.active || s.team !== m.current || s.y <= ICE.hog || s.y >= ICE.tee - ICE.house + 0.3) continue;
+      // Contact the outside shoulder so the guard travels toward the button, not parallel to it.
+      const d = buttonDistance(s), offset = ICE.radius * 2 / d;
+      add(s.x * (1 + offset), s.y - (ICE.tee - s.y) * offset, 43.5, 'Raise guard to button');
+    }
   }
   if (m.delivered > 10) add(0, ICE.tee, 44, 'Firm draw through the port');
   return candidates;
 }
-function evaluate(stones, team, delivered, call, hammer) {
+function evaluate(stones, team, delivered, call, hammer, m) {
   const score = scoreEnd(stones);
   let value = score.team === null ? 0 : score.points * (score.team === team ? 18 : -21);
+  const retainHammer = team === hammer && m.end < m.ends && m.totals[team] <= m.totals[1 - team];
+  if (team === hammer && m.end < m.ends) {
+    if (score.team === team) {
+      value = score.points >= 2 ? score.points * 24 + 10 : retainHammer ? 12 : 18;
+      // A single earns points but gives away the next end's last stone. A blank (+6) edges it out.
+      if (retainHammer && score.points === 1) value -= 8;
+    } else if (score.team === null && retainHammer) value += 6;
+  }
+  if (m.end >= m.ends) {
+    const margin = m.totals[team] - m.totals[1 - team]
+      + (score.team === null ? 0 : score.points * (score.team === team ? 1 : -1));
+    // Match survival dominates stone position, in regulation's last end and every extra end.
+    value += margin > 0 ? 10000 : margin === 0 ? 5000 : margin * 1000;
+  }
+  let position = 0;
   for (const s of stones) {
     if (!s.active) continue;
     const sign = s.team === team ? 1 : -1;
     const d = buttonDistance(s);
-    value += sign * (inHouse(s) ? 7 / (0.35 + d) : 0.3);
+    position += sign * (inHouse(s) ? 7 / (0.35 + d) : 0.3);
     if (s.team === team && s.y > ICE.hog && s.y < ICE.tee - ICE.house && Math.abs(s.x) < 1.4) {
-      value += delivered < 6 ? 4.2 : 0.4;
+      position += delivered < 6 ? 4.2 : 0.4;
     }
   }
   // A lead guard with first stones creates later scoring opportunities, not immediate points.
-  if (delivered < 2 && team !== hammer && call.includes('guard')) value += 32;
-  if (call.startsWith('Freeze') && score.team === team) value += 0.7;
-  return value;
+  if (delivered < 5 && team !== hammer && call.includes('guard')) position += 32;
+  if (call.startsWith('Freeze') && score.team === team) position += 0.7;
+  // Keep geometry as a tiebreaker, not a way for a button single to override hammer strategy.
+  return value + (retainHammer && (score.team === null || score.team === team && score.points === 1)
+    ? Math.tanh(position) * 0.5 : position);
 }
 export function* searchShots(m) {
   const context = deliveryContext(m.stones, m.current, m.delivered + 1);
@@ -41,7 +68,7 @@ export function* searchShots(m) {
   for (const spec of candidateShots(m)) {
     const preview = previewShot(m.stones, spec, m.current);
     const result = adjudicate(preview.stones, 999, context);
-    const value = result.violation ? -10000 : evaluate(result.stones, m.current, m.delivered, spec.call, m.hammer);
+    const value = result.violation ? -Infinity : evaluate(result.stones, m.current, m.delivered, spec.call, m.hammer, m);
     if (value > bestValue) { bestValue = value; best = { ...spec, value }; }
     yield { best, tested: spec };
   }
@@ -58,5 +85,8 @@ export function aiShouldSweep(m) {
   if (!s?.active || s.touched || s.y < 21 || s.vy < 0.12 || !m.lastShot) return false;
   const v = Math.hypot(s.vx, s.vy);
   const expectedY = s.y + s.vy * v / (2 * PHYSICS.friction);
-  return expectedY < Math.min(m.lastShot.weight, ICE.tee + 0.4) - 0.16;
+  const carry = expectedY < Math.min(m.lastShot.weight, ICE.tee + 0.4) - 0.16;
+  const line = s.y < ICE.tee && (s.spin > 0 && s.x > m.lastShot.aimX + 0.14
+    || s.spin < 0 && s.x < m.lastShot.aimX - 0.14);
+  return carry || line;
 }
