@@ -21,7 +21,7 @@ const random = createRandom(seed);
 const audio = createAudio();
 const deliverySounds = createDeliverySounds(audio);
 function drillStorage() { try { return window.localStorage; } catch { return null; } }
-const app = { match: createMatch(), settings: { mode: 'solo', ends: 6, difficulty: 'club', hammer: 0 }, screen: 'start',
+const app = { match: createMatch(), settings: { mode: 'solo', ends: 6, difficulty: 'club', hammer: 0, iceSheetId: 'alpine', rivalSkipId: 'maren' }, screen: 'start',
   drill: null, drillAttempts: DRILLS.map(() => 0), bestStars: loadDrillStars(drillStorage()),
   replay: createShotReplay(), advice: createSkipAdvice(), telemetry: null, report: null, tactics: null,
   aim: defaultShot(), preview: null, sweptPreview: null, previewDirty: true, effects: createSweepEffects(),
@@ -100,6 +100,8 @@ function dispatch(action, value) {
     app.drill = null;
     clearDeliveryHistory();
     const settings = { ...app.settings }; app.effects.clear(); stageShot(app, 'start', seed); app.settings = settings;
+    const setup = createMatch(settings);
+    app.match.iceSheetId = setup.iceSheetId; app.match.rivalSkipId = setup.rivalSkipId; app.match.skipProfile = setup.skipProfile;
     clearDeliveryHistory(); clearAI(); app.preview = null; return;
   }
   if (action === 'drill-picker' && ['start', 'game', 'pause', 'drill-result'].includes(app.screen)) {
@@ -112,6 +114,16 @@ function dispatch(action, value) {
   if (action === 'retry-drill' && app.drill && ['game', 'pause', 'drill-result'].includes(app.screen)) { startDrill(app.drill.index); return; }
   if (action === 'next-drill' && app.drill?.result && app.screen === 'drill-result') { startDrill((app.drill.index + 1) % DRILLS.length); return; }
   if (action === 'mode' && app.screen === 'start') { app.settings.mode = value; return; }
+  if (action === 'ice-sheet' && app.screen === 'start') {
+    const id = createMatch({ iceSheetId: value }).iceSheetId;
+    if (id === value) { app.settings.iceSheetId = id; app.match.iceSheetId = id; }
+    return;
+  }
+  if (action === 'rival-skip' && app.screen === 'start' && app.settings.mode === 'solo') {
+    const selection = createMatch({ rivalSkipId: value });
+    if (selection.rivalSkipId === value) { app.settings.rivalSkipId = value; app.match.rivalSkipId = value; app.match.skipProfile = selection.skipProfile; }
+    return;
+  }
   if (action === 'ends' && app.screen === 'start') { app.settings.ends = Number(value); return; }
   if (action === 'difficulty' && app.screen === 'start' && app.settings.mode === 'solo' && ['apprentice', 'club', 'veteran'].includes(value)) { app.settings.difficulty = value; return; }
   if (action === 'hammer' && app.screen === 'start' && ['0', '1'].includes(String(value))) { app.settings.hammer = Number(value); return; }
@@ -225,8 +237,8 @@ function frame(now) {
       } else { accumulator = 0; app.sweeping = false; }
     } else if (app.screen === 'start') app.time += dt;
     if (!app.replay.playing && app.previewDirty && app.match.phase === 'aim' && app.screen === 'game' && !app.thinking) {
-      app.preview = previewShot(app.match.stones, app.aim, app.match.current);
-      app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true);
+      app.preview = previewShot(app.match.stones, app.aim, app.match.current, false, app.match.iceSheetId);
+      app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true, app.match.iceSheetId);
       app.tactics = tacticalForecast(app.match, app.preview, app.sweptPreview);
       app.previewDirty = false;
     }
@@ -244,13 +256,14 @@ stageShot(app, params.get('shot') || 'start', seed);
 if (params.has('shot')) {
   app.frozen = true;
   if (app.match.phase === 'aim') {
-    app.preview = previewShot(app.match.stones, app.aim, app.match.current);
-    app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true);
+    app.preview = previewShot(app.match.stones, app.aim, app.match.current, false, app.match.iceSheetId);
+    app.sweptPreview = previewShot(app.match.stones, app.aim, app.match.current, true, app.match.iceSheetId);
     app.tactics = tacticalForecast(app.match, app.preview, app.sweptPreview);
   }
 }
 // A diagnostic snapshot is read-only: useful for accessibility and offline CLI smoke checks.
 window.__emberfrost = { snapshot: () => ({ screen: app.screen, phase: app.match.phase, end: app.match.end,
+  iceSheetId: app.match.iceSheetId, rivalSkipId: app.match.rivalSkipId, settings: { ...app.settings },
   hammer: app.match.hammer, current: app.match.current, delivered: app.match.delivered,
   totals: [...app.match.totals], stones: app.match.stones.filter(s => s.active).length,
   drill: app.drill ? { index: app.drill.index, result: app.drill.result ? { ...app.drill.result } : null, attempts: app.drill.attempts } : null }) };

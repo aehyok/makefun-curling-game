@@ -3,6 +3,8 @@ import { TEAMS } from './config.js';
 import { scoreLabel } from './tactical-forecast.js';
 import { carryLabel } from './shot-telemetry.js';
 import { DRILLS } from './tactical-drills.js';
+import { ICE_SHEETS, getIceSheet } from './ice-sheets.js';
+import { RIVAL_SKIPS, getRivalSkip } from './rival-skips.js';
 const starLabel = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 export function endExplanation(m) {
   const s = m.summary, last = m.history.at(-1), name = t => t === 0 ? 'Foxes' : 'Herons';
@@ -48,7 +50,7 @@ export function createMenus(dispatch) {
     set('turn-label', picker ? 'CLUB DRILLS / PICKER' : drill ? `CLUB DRILL ${app.drill.index + 1} / ${DRILLS.length}` : review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
     set('team-label', picker ? 'Choose a drill' : drill ? drill.name : review ? m.phase === 'finished' ? 'Match complete' : `End ${m.end} complete` : t.name);
     document.getElementById('team-label').style.color = t.light;
-    set('stone-label', picker ? '4 CHALLENGES · SAVED BEST STARS' : drill ? `${review ? 'SHOT COMPLETE' : 'ONE FOXES DELIVERY'} · HAMMER` : review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
+    set('stone-label', picker ? `${DRILLS.length} CHALLENGES · SAVED BEST STARS` : drill ? `${review ? 'SHOT COMPLETE' : 'ONE FOXES DELIVERY'} · HAMMER` : review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
     set('review-copy', picker ? `Preview: ${drill.name}. Choose a drill on the left to start your one-stone challenge.` : drill ? 'One shot, one decision. Review your result, retry the same board, or replay your delivery.' : 'All sixteen stones are delivered. Review the button measurements, then continue with the end summary.');
     document.getElementById('aim-controls').hidden = picker || rolling || review;
     document.getElementById('rolling-controls').hidden = !rolling;
@@ -89,7 +91,7 @@ export function createMenus(dispatch) {
     document.getElementById('measure').classList.toggle('selected', app.measure);
     set('pause', app.screen === 'pause' ? 'Resume ▷' : 'Pause Ⅱ');
     const type = replaying ? '' : app.screen !== 'game' ? app.screen : ['end', 'finished'].includes(m.phase) ? m.phase : '';
-    const key = `${type}:${app.settings.mode}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}:${app.drill?.index}:${app.drill?.attempts}:${app.drill?.result?.stars}:${app.bestStars?.join(',')}`;
+    const key = `${type}:${app.settings.mode}:${app.settings.iceSheetId}:${app.settings.rivalSkipId}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}:${app.drill?.index}:${app.drill?.attempts}:${app.drill?.result?.stars}:${app.bestStars?.join(',')}`;
     if (key === menuKey) return;
     menuKey = key;
     menu.hidden = !type; menu.className = `menu ${type}`;
@@ -98,21 +100,24 @@ export function createMenus(dispatch) {
     if (!type) { menu.innerHTML = ''; return; }
     if (type === 'start') {
       menu.innerHTML = `<div class="eyebrow">WELCOME TO THE NIGHT SHEET</div><h1>The lanterns are lit.</h1>
-        <p class="intro">Pick your crew. Read the pebble. Leave one on the button.</p>
         <span class="row-label">YOUR OPPONENT</span><div class="row">
         <button data-action="mode" data-value="solo" class="${app.settings.mode === 'solo' ? 'selected' : ''}">Solo vs. the club skip</button>
         <button data-action="mode" data-value="local" class="${app.settings.mode === 'local' ? 'selected' : ''}">Two players · hot-seat</button></div>
-        <span class="row-label">MATCH LENGTH</span><div class="row">${[4, 6, 8].map(n => `<button data-action="ends" data-value="${n}" class="${app.settings.ends === n ? 'selected' : ''}">${n} ends</button>`).join('')}</div>
+        <div class="setup-pair">
+        <fieldset class="setup-options"><legend class="row-label">ALPINE ICE SHEETS</legend><div class="option-grid">${ICE_SHEETS.map(sheet => `<button data-action="ice-sheet" data-value="${sheet.id}" title="${sheet.name}: ${sheet.description}" aria-pressed="${getIceSheet(app.settings.iceSheetId).id === sheet.id}" class="${getIceSheet(app.settings.iceSheetId).id === sheet.id ? 'selected' : ''}">${sheet.name.replace('Sheet ', '')}</button>`).join('')}</div></fieldset>
+        <fieldset class="setup-options" ${app.settings.mode === 'local' ? 'disabled' : ''}><legend class="row-label">RIVAL SKIP / SOLO</legend><div class="option-grid">${RIVAL_SKIPS.map(skip => `<button data-action="rival-skip" data-value="${skip.id}" ${app.settings.mode === 'local' ? 'disabled' : ''} title="${skip.description}" aria-pressed="${getRivalSkip(app.settings.rivalSkipId).id === skip.id}" class="${getRivalSkip(app.settings.rivalSkipId).id === skip.id ? 'selected' : ''}">${skip.name}<small>${skip.title}</small></button>`).join('')}</div></fieldset>
+        </div><div class="setup-pair"><div><span class="row-label">MATCH LENGTH</span><div class="row">${[4, 6, 8].map(n => `<button data-action="ends" data-value="${n}" class="${app.settings.ends === n ? 'selected' : ''}">${n} ends</button>`).join('')}</div></div>
         <fieldset class="difficulty-options" ${app.settings.mode === 'local' ? 'disabled' : ''}><legend class="row-label">SOLO SKIP / DIFFICULTY</legend><div class="row">${['apprentice', 'club', 'veteran'].map(level => `<button data-action="difficulty" data-value="${level}" ${app.settings.mode === 'local' ? 'disabled' : ''} class="${(app.settings.difficulty ?? 'club') === level ? 'selected' : ''}">${level[0].toUpperCase() + level.slice(1)}</button>`).join('')}</div></fieldset>
+        </div>
         <span class="row-label">FIRST HAMMER / LAST STONE</span><div class="row">${TEAMS.map((team, i) => `<button data-action="hammer" data-value="${i}" class="${(app.settings.hammer ?? 0) === i ? 'selected' : ''}">${team.name}</button>`).join('')}</div>
         <div class="row start-row"><button class="primary" data-action="start">Step onto the ice  ↵</button><button data-action="help">How to play</button></div>
-        <div class="row club-entry"><button data-action="drill-picker">Club drills <span>4 one-stone challenges →</span></button></div>
+        <div class="row club-entry"><button data-action="drill-picker">Club drills <span>· ${DRILLS.length} one-stone challenges →</span></button></div>
         <p class="fine">${app.settings.mode === 'solo' ? `You lead the Ember Foxes · ${app.settings.hammer === 1 ? 'Herons deliver last.' : 'first hammer is yours.'}` : `${TEAMS[app.settings.hammer ?? 0].name} deliver last. Share the controls.`}</p>`;
     } else if (type === 'drill-picker') {
       menu.innerHTML = `<div class="eyebrow">TACTICAL CLUB DRILLS / ONE STONE EACH</div><h1>Make the shot that matters.</h1>
         <p class="intro">One shot per board · Best stars saved on this browser.</p>
         <div class="drill-list">${DRILLS.map((d, i) => `<button data-action="drill" data-value="${i}"><span class="drill-heading"><strong>${i + 1}. ${d.name}</strong><span class="stars" aria-label="Best ${app.bestStars?.[i] ?? 0} of 3 stars">${starLabel(app.bestStars?.[i] ?? 0)}</span></span><span class="drill-lesson">${d.lesson}</span></button>`).join('')}</div>
-        <p class="fine">3 stars: within 0.30 m · 2: within 0.90 m · 1: goal met.<br>Ask skip for a proven line (maximum 2 stars).</p>
+        <p class="fine">3 stars: precise counter / clean double · 2: goal met with less precision.<br>Ask skip for a proven Alpine line (maximum 2 stars).</p>
         <div class="row"><button data-action="home">Back to setup</button></div>`;
     } else if (type === 'drill-result') {
       const r = app.drill.result;

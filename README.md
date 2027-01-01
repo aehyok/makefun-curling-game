@@ -36,18 +36,35 @@ The design space is 1280 × 720 and scales uniformly with letterboxing. The main
 - Choose **4, 6 or 8 ends** and which team has the **first hammer**. Defaults are six ends and Foxes hammer, with Herons delivering first. Solo difficulty is disabled in hot-seat mode. Rematches retain these settings. Tied matches continue into extra ends until an end produces a leader.
 - The end summary explains the score, steal or blank and the resulting hammer transfer. Inspect distances or replay the last shot before continuing. Crowded distance lists scroll inside the summary instead of overflowing. Final results offer a rematch. Pause and rules are available from the toolbar.
 
+### Four Alpine Ice Sheets and four Rival Skips
+
+The setup picker changes real physics, previews, AI simulations and live telemetry together:
+
+| Ice sheet | Drag / curl / brush carry | Character |
+| --- | --- | --- |
+| Sheet 01 · Alpine Night (default) | 1.00 / 1.00 / 1.00 | Original balanced physics, unchanged |
+| Sheet 02 · Keen Championship | 0.92 / 1.14 / 1.08 | Faster slate-blue ice, responsive sweeping |
+| Sheet 03 · Frosted Pond | 1.09 / 0.86 / 1.18 | Heavy pale frost, tighter curl, bigger brush reward |
+| Sheet 04 · Bonspiel Swing | 0.98 / 1.26 / 1.06 | Warm lantern tint and pronounced low-speed swing |
+
+Weight remains calibrated to Alpine: read the new sheet's carry and bend rather than assuming the same release reaches the same spot. The active sheet is engraved on the board. Solo rivals retain the separate Apprentice / Club / Veteran difficulty settings: **Maren Solberg · Club Skip** preserves balanced Club tactics; **Sora Takahashi · Guard Architect** values guards, freezes and protected steals; **Torsten Lind · Heavy Peeler** rewards actual removals; **Callum Reid · Bonspiel Veteran** protects hammer, executes more precise draws and refines extra candidates. Hot-seat disables the rival controls; rematches retain the selections.
+
 ## Tactical Club drills
 
-Choose **Club drills** on the setup screen for four single-player, one-stone challenges:
+Choose **Club drills** on the setup screen for eight single-player, one-stone challenges in a compact two-column picker. Lessons always use baseline Alpine ice so their proven lines remain reproducible:
 
 1. **Draw to the button:** find the pocket between both teams' counters and rest your delivery within 0.60 m of center.
 2. **Brush for carry:** carry genuinely short weight into the house with at least 0.5 seconds of brushing; your delivered stone must count. Simply increasing weight cannot bypass the brushing lesson: the same unbrushed shot must stop before the house.
 3. **Take the shot stone:** remove the central Heron #8 from play and leave the Foxes lying shot. Merely displacing that designated stone does not pass.
 4. **Two to win:** trailing 3–4 on the final hammer delivery, curl around a center guard, add a second counter and score at least two to win. The direct button draw is blocked.
+5. **Freeze to the shot stone:** nestle within 0.34 m of the Heron backing stone, move it no more than 0.12 m, and finish closer to center.
+6. **Double takeout:** clear both aligned Heron counters entirely out of play with one shoulder hit.
+7. **Hit and roll behind cover:** remove the exposed Heron and leave your shooter lying shot within 0.25 m of your untouched front guard's line.
+8. **Raise the guard:** tap your original front Foxes guard into shot position within 0.50 m of the button.
 
 Each lesson uses the normal delivery, 90 Hz live integrator, adjudication, scoring, telemetry and shot replay. There is no opponent follow-up: the result appears immediately after your stone settles. **Retry** (also in Pause) restores the exact board and starting aim; **Next drill**, **Drill picker** and **Back to setup** stay available on the result. Replay temporarily hides the result and returns to it unchanged when closed.
 
-Success earns 1–3 stars: three for a delivered stone within 0.30 m, two within 0.90 m, otherwise one for meeting the goal. Failure always earns zero. **Ask skip / T** runs the existing cooperative search, verifies its suggestion against the drill's actual goal at 90 Hz, and substitutes a proven fallback when needed (including short weight for carry and draw weight for the button lesson). It never auto-delivers and caps that attempt at two stars. In the carry lesson, hold Space when **BRUSH NOW** appears at the 30 m approach to the far hog until rest; brushing from the hack can overshoot. Best stars are saved locally with corrupt/unavailable-storage handling; attempts count releases during the session. Normal solo/local setup remains unchanged.
+Success earns 1–3 stars: three for a counter within 0.30 m, two within 0.90 m, otherwise one for meeting the goal. Raises measure the raised guard, not the shooter; doubles earn three for clearing both and retaining the shooter, two if it also leaves play. Failure always earns zero. **Ask skip / T** runs the existing cooperative search, verifies its suggestion against the drill's actual goal at 90 Hz, and substitutes a proven fallback when needed. It never auto-delivers and caps that attempt at two stars. In the carry lesson, hold Space when **BRUSH NOW** appears at the 30 m approach to the far hog until rest; brushing from the hack can overshoot. Best stars for all eight are saved locally; old four-drill saves migrate without losing progress, and corrupt/unavailable storage is safe. Retry, replay and Home preserve normal solo/local selections.
 
 ## Controls
 
@@ -110,6 +127,8 @@ Everything shipped to the browser is under `game/`:
 | --- | --- |
 | `config.js`, `random.js` | Meter-based geometry, tuning, team colors, view transform and seeded randomness |
 | `ice-physics.js` | Shared integration, stopping, boundary removal and simulation helpers |
+| `ice-sheets.js` | Four immutable ice profiles, exact Alpine baseline and safe default lookup |
+| `rival-skips.js` | Four immutable named tactical profiles, refinement and precision tuning |
 | `collisions.js` | Equal-mass momentum transfer and overlap separation |
 | `curling-rules.js` | House / guard classification, scoring, delivery adjudication and hammer changes |
 | `delivery.js` | Curl-compensated launches and unswept / swept trajectory simulation |
@@ -169,6 +188,7 @@ Run the browser-free regression suite:
 
 ```sh
 node --test tests/*.mjs
+node scripts/verify-drill-solutions.mjs
 git diff --check
 ```
 

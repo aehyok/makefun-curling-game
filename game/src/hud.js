@@ -6,12 +6,17 @@ import { drawHouse } from './rink-renderer.js';
 import { drawStone } from './stone-renderer.js';
 import { carryLabel } from './shot-telemetry.js';
 import { DRILLS } from './tactical-drills.js';
+import { getIceSheet } from './ice-sheets.js';
+import { getRivalSkip } from './rival-skips.js';
 export function drawHud(c, app) {
   const m = app.match;
-  label(c, 'ALPINE NIGHT ICE  /  EST. 1924', 34, 25, 11, COLORS.gold);
+  const sheet = getIceSheet(app.screen === 'start' ? app.settings.iceSheetId : m.iceSheetId);
+  const skip = getRivalSkip(app.screen === 'start' ? app.settings.rivalSkipId : m.rivalSkipId);
+  label(c, `${sheet.name.toUpperCase()}  /  EST. 1924`, 34, 25, 11, COLORS.gold);
   text(c, 'Emberfrost', 31, 68, 43, '#f7e7c5', 'left', 'Georgia, serif');
   label(c, 'C U R L I N G   C L U B', 35, 92, 14, '#c0d7cd');
-  text(c, 'A little fire. A little frost. A very good line.', 35, 112, 13, '#a8c0b5', 'left', 'Georgia, serif');
+  text(c, (app.screen === 'start' ? app.settings.mode : m.mode) === 'solo' && !app.drill ? `${skip.name} · ${skip.title}`
+    : 'A little fire. A little frost. A very good line.', 35, 112, 13, '#a8c0b5', 'left', 'Georgia, serif');
   roundRect(c, 452, 43, 796, 87, 7, '#453b2b', '#c7a969');
   roundRect(c, 457, 48, 786, 77, 4, '#152d30', '#776b49');
   if (app.screen === 'drill-picker') {
@@ -19,7 +24,7 @@ export function drawHud(c, app) {
     text(c, 'Make one shot count.', 475, 92, 24, '#f7e7c5', 'left', 'Georgia, serif');
     text(c, `Board preview: ${DRILLS[app.drill.index].name}. Choose any drill from the list.`, 475, 114, 12, '#d4e4d5');
     label(c, 'DRILL PICKER', 104, 151, 19, '#ffdfa2');
-    label(c, '4 TACTICAL CHALLENGES', 276, 151, 15, '#eee2c4');
+    label(c, `${DRILLS.length} TACTICAL CHALLENGES`, 276, 151, 15, '#eee2c4');
     label(c, 'ONE FOXES DELIVERY PER DRILL', 625, 151, 14, '#c4dfd1');
     label(c, 'BEST STARS SAVED HERE', 1230, 151, 13, COLORS.gold, 'right');
   } else if (app.drill) {

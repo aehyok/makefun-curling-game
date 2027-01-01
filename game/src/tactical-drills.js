@@ -27,6 +27,26 @@ const definitions = [
     board: [[14, 0.65, 38.75], [15, -1.25, 38.55], [13, -0.7, 36.9], [11, 0, 36.3]],
     aim: shot(-1.7, 37.1, 'Add a second counter'),
     solution: { ...shot(0.2, 38.49, 'Out-turn around the center guard for two; do not brush'), spin: -1 } },
+  { id: 'freeze', name: 'Freeze to the shot stone', lesson: 'Feather the weight. Borrow their backing.',
+    objective: 'Freeze within 0.34 m of Heron #8, move it at most 0.12 m, and finish closer to center.',
+    board: [[15, 0, 38.6]], targetId: 15,
+    aim: shot(0.7, 37.4, 'Find a feather-weight freeze'),
+    solution: shot(-0.06, 38.33, 'Feather in front of Heron #8; do not brush') },
+  { id: 'double-takeout', name: 'Double takeout', lesson: 'Read both shoulders. Clear both counters.',
+    objective: 'Remove both aligned Heron counters (#7 and #8) from play in one throw.',
+    board: [[15, 0, 37.65], [13, 0.12, 38.45]],
+    aim: shot(0.6, 38.49, 'Find the double takeout angle'),
+    solution: shot(-0.11, 51, 'Clip the front shoulder through both Herons; do not brush', 'hit') },
+  { id: 'hit-and-roll', name: 'Hit and roll behind cover', lesson: 'Remove the threat. Roll into shelter.',
+    objective: 'Remove Heron #8; leave your shooter lying shot within 0.25 m of the front guard’s line.',
+    board: [[15, 0.7, 38.25], [14, 0.15, 35.4]], targetId: 15, guardId: 14,
+    aim: shot(1.1, 38.49, 'Hit the exposed stone and roll under cover'),
+    solution: shot(0.63, 47, 'Hit the inside shoulder and roll behind your guard; do not brush', 'hit') },
+  { id: 'raise-guard', name: 'Raise the guard', lesson: 'Turn your cover into the winning counter.',
+    objective: 'Tap your front Foxes #7 guard into shot position within 0.50 m of center.',
+    board: [[14, 0, 36], [15, 0.8, 38.8]], guardId: 14,
+    aim: shot(-0.6, 37.2, 'Tap the guard toward the button'),
+    solution: shot(0.12, 38, 'Tap Foxes #7 with controlled draw weight; do not brush') },
 ];
 // Freeze nested values too: callers receive fresh matches/aims, never the shared fixtures.
 export const DRILLS = Object.freeze(definitions.map(d => Object.freeze({ ...d,
@@ -99,13 +119,41 @@ export function gradeDrill(index, m, { adviceUsed = false } = {}) {
       explanation = !removed ? 'The central Heron #8 is still in play. Moving it away from the button is not enough: remove it.'
         : score.team !== 0 ? 'Heron #8 is out, but the Foxes are not lying shot. Keep a Foxes counter closer than the remaining Heron.'
           : 'Heron #8 is out of play and the Foxes lie shot. Removal and control of the house, together.';
-    } else {
+    } else if (d.id === 'two-to-win') {
       success = score.team === 0 && score.points >= 2;
       explanation = success ? `Foxes score ${score.points}: ${3 + score.points}–4. You used the hammer to win the night.`
         : `Foxes score ${score.team === 0 ? score.points : 0}. One only ties 4–4; you need two counters closer than the best Heron.`;
+    } else if (d.id === 'freeze') {
+      const target = m.stones.find(s => s.id === d.targetId), original = d.board.find(s => s[0] === d.targetId);
+      const gap = delivered && target ? Math.hypot(delivered.x - target.x, delivered.y - target.y) : Infinity;
+      const shift = target ? Math.hypot(target.x - original[1], target.y - original[2]) : Infinity;
+      success = delivered?.active && target?.active && gap <= 0.34 && shift <= 0.12 && distance < buttonDistance(target);
+      explanation = success ? 'A soft freeze: you are closer to center and the Heron backing stone stays in place.'
+        : 'Nestle within 0.34 m, move Heron #8 no more than 0.12 m, and finish closer to the button than it.';
+    } else if (d.id === 'double-takeout') {
+      const removed = d.board.filter(([id]) => !m.stones.find(s => s.id === id)?.active).length;
+      success = removed === 2;
+      explanation = success ? 'Both Heron counters are out of play. One delivery, two threats cleared.'
+        : `${removed} of 2 Herons removed. Both must leave play, not just move off the button.`;
+    } else if (d.id === 'hit-and-roll') {
+      const guard = m.stones.find(s => s.id === d.guardId), original = d.board.find(s => s[0] === d.guardId);
+      const behindCover = guard?.active && guard.y < ICE.tee - ICE.house && delivered?.active
+        && delivered.y > guard.y + 0.5 && Math.abs(delivered.x - guard.x) <= 0.25
+        && Math.hypot(guard.x - original[1], guard.y - original[2]) <= 0.12;
+      success = !m.stones.find(s => s.id === d.targetId)?.active && score.scoring.includes(16) && behindCover;
+      explanation = success ? 'Heron #8 is out; your shooter lies shot tucked behind the untouched front guard.'
+        : 'Remove Heron #8, keep your shooter counting, and roll within 0.25 m of your untouched front guard’s line.';
+    } else if (d.id === 'raise-guard') {
+      const guard = m.stones.find(s => s.id === d.guardId);
+      success = guard?.active && guard.touched && buttonDistance(guard) <= 0.50 && score.scoring.includes(d.guardId);
+      explanation = success ? `Foxes #7 raised to ${buttonDistance(guard).toFixed(2)} m and lying shot. Cover becomes a counter.`
+        : 'Tap Foxes #7 into the button zone: that original guard must lie shot within 0.50 m.';
     }
   }
-  const precision = distance !== null && distance <= 0.30 ? 3 : distance !== null && distance <= 0.90 ? 2 : 1;
+  // Raises grade the raised counter, doubles grade removal plus shooter retention; other lessons grade the delivery.
+  const gradingDistance = d.id === 'raise-guard' ? buttonDistance(m.stones.find(s => s.id === d.guardId)) : distance;
+  const precision = d.id === 'double-takeout' ? delivered?.active ? 3 : 2
+    : gradingDistance !== null && gradingDistance <= 0.30 ? 3 : gradingDistance !== null && gradingDistance <= 0.90 ? 2 : 1;
   const stars = success ? Math.min(precision, adviceUsed ? 2 : 3) : 0;
   return { success, stars, explanation, distance, adviceUsed: !!adviceUsed };
 }

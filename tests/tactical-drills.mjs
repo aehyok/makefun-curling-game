@@ -118,19 +118,19 @@ test('rating precision thresholds, success floor and failure zero override advic
 
 test('storage validates version, shape, integer range, corrupt JSON and blocked access', () => {
   for (const data of [undefined, '', 'bad json', 'null', '[]', 'true', '{"version":2,"stars":[3,3,3,3]}', '{"version":1,"stars":{}}']) {
-    assert.deepEqual(loadDrillStars(memoryStorage(data)), [0, 0, 0, 0]);
+    assert.deepEqual(loadDrillStars(memoryStorage(data)), DRILLS.map(() => 0));
   }
-  assert.deepEqual(loadDrillStars(memoryStorage('{"version":1,"stars":[3,2,1,0,99]}')), [3, 2, 1, 0]);
-  assert.deepEqual(loadDrillStars(memoryStorage('{"version":1,"stars":[4,-1,1.5,"3"]}')), [0, 0, 0, 0]);
+  assert.deepEqual(loadDrillStars(memoryStorage('{"version":1,"stars":[3,2,1,0,99]}')), [3, 2, 1, 0, 0, 0, 0, 0]);
+  assert.deepEqual(loadDrillStars(memoryStorage('{"version":1,"stars":[4,-1,1.5,"3"]}')), DRILLS.map(() => 0));
   const broken = { getItem() { throw Error('blocked'); }, setItem() { throw Error('quota'); } };
-  assert.deepEqual(loadDrillStars(broken), [0, 0, 0, 0]);
-  assert.deepEqual(saveDrillStars(broken, 2, 3), [0, 0, 3, 0]);
-  assert.deepEqual(saveDrillStars(null, 1, 2), [0, 2, 0, 0]);
+  assert.deepEqual(loadDrillStars(broken), DRILLS.map(() => 0));
+  assert.deepEqual(saveDrillStars(broken, 2, 3), [0, 0, 3, 0, 0, 0, 0, 0]);
+  assert.deepEqual(saveDrillStars(null, 1, 2), [0, 2, 0, 0, 0, 0, 0, 0]);
   const storage = memoryStorage();
   saveDrillStars(storage, 0, 3); saveDrillStars(storage, 0, 1); saveDrillStars(storage, 1, 2);
   for (const invalid of [NaN, Infinity, -1, 4, 1.2, '3', undefined]) saveDrillStars(storage, 0, invalid);
-  assert.deepEqual(loadDrillStars(storage), [3, 2, 0, 0]);
-  for (const index of [-1, 4, NaN, 0.5, '0']) {
+  assert.deepEqual(loadDrillStars(storage), [3, 2, 0, 0, 0, 0, 0, 0]);
+  for (const index of [-1, DRILLS.length, NaN, 0.5, '0']) {
     assert.throws(() => createDrillMatch(index), RangeError);
     assert.throws(() => saveDrillStars(storage, index, 3), RangeError);
   }
@@ -173,7 +173,7 @@ function harness(storage = memoryStorage(), blocked = false, search = '') {
   };
 }
 
-test('all four drills stop after one delivery; replay returns to identical result; snapshot is detached', () => {
+test('all eight drills stop after one delivery; replay returns to identical result; snapshot is detached', () => {
   const h = harness(); h.dispatch('drill-picker');
   for (let index = 0; index < DRILLS.length; index++) {
     if (index === 0) h.dispatch('drill', String(index));
@@ -251,13 +251,13 @@ test('picker replaces setup and result scenery with a clean drill board, consist
       assert(!h.elements.get('review-controls').hidden);
       const labels = hudText(h.app);
       assert(labels.includes('DRILL PICKER')); assert(!labels.some(s => /END \d|STONES LEFT|TEAM \/ SCORE/.test(s)));
-      assert.deepEqual(h.app.bestStars, [3, 2, 1, 0]);
+      assert.deepEqual(h.app.bestStars, [3, 2, 1, 0, 0, 0, 0, 0]);
       if (index === 1) { h.dispatch('drill', '0'); h.dispatch('deliver'); h.settle(); }
     }
     h.dispatch('home'); menus.update(h.app);
     assert.equal(h.app.screen, 'start'); assert.equal(h.app.drill, null);
     assert.deepEqual(plain({ match: h.app.match, aim: h.app.aim, settings: h.app.settings, trail: h.app.effects.trail }), original);
-    assert.deepEqual(loadDrillStars(storage), [3, 2, 1, 0]);
+    assert.deepEqual(loadDrillStars(storage), [3, 2, 1, 0, 0, 0, 0, 0]);
   } finally { globalThis.document = previous; }
 });
 
@@ -287,7 +287,7 @@ test('picker and result controls stay consistent; replay hides and restores the 
     const menus = createMenus(h.dispatch); menus.update(h.app);
     assert.match(h.elements.get('menu').innerHTML, /Club drills/);
     h.dispatch('drill-picker'); menus.update(h.app);
-    assert.equal([...h.elements.get('menu').innerHTML.matchAll(/data-action="drill"/g)].length, 4);
+    assert.equal([...h.elements.get('menu').innerHTML.matchAll(/data-action="drill"/g)].length, DRILLS.length);
     h.dispatch('drill', '2'); menus.update(h.app);
     assert.equal(h.elements.get('team-label').textContent, 'Take the shot stone');
     h.dispatch('deliver'); h.settle(); menus.update(h.app);

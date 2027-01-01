@@ -23,7 +23,7 @@ export function launchShot(spec, id = 100, team = 0, number = 1) {
   stone.spin = spin;
   return stone;
 }
-export function previewShot(stones, spec, team = 0, swept = false) {
+export function previewShot(stones, spec, team = 0, swept = false, sheetId) {
   const copy = cloneStones(stones);
   const stone = launchShot(spec, 999, team);
   copy.push(stone);
@@ -31,7 +31,7 @@ export function previewShot(stones, spec, team = 0, swept = false) {
   let time = 0, sample = 0;
   while (moving(copy) && time < 60) {
     // The alternate forecast starts brushing at 30 m, not unrealistically from the hack.
-    stepPhysics(copy, 1 / 30, swept && stone.y >= ICE.hog - 2 ? stone.id : null);
+    stepPhysics(copy, 1 / 30, swept && stone.y >= ICE.hog - 2 ? stone.id : null, undefined, sheetId);
     time += 1 / 30;
     if (++sample % 7 === 0 && stone.active) path.push({ x: stone.x, y: stone.y });
   }

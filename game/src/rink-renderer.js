@@ -6,6 +6,7 @@ import { drawStone } from './stone-renderer.js';
 import { drawSweep } from './sweep-effects.js';
 import { scoreEnd, deliveryContext } from './curling-rules.js';
 import { drawForecastCard, drawRingKey, FORECAST_COLORS } from './forecast-overlay.js';
+import { getIceSheet } from './ice-sheets.js';
 function pine(c, x, y, size, color) {
   c.fillStyle = color;
   c.fillRect(x - size * 0.025, y - size * 0.05, size * 0.05, size * 0.7);
@@ -78,7 +79,7 @@ export function createRinkRenderer(seed) {
   // Fine concentric engraving and soft circular frost keep the rings tactile, not flat.
   for (const radius of [ICE.house, 1.219, 0.610]) circle(c, button.x, button.y, radius * VIEW.scale - 3, null, '#ffffff35', 0.7);
   label(c, 'E M B E R F R O S T   /   A L P I N E   I C E   C L U B', 420, 184, 10, '#d3b580', 'center');
-  label(c, 'SHEET 01', 830, 184, 11, '#d3b580', 'center');
+
   for (const [y, label] of [[ICE.hog, 'HOG LINE'], [ICE.tee, 'TEE'], [ICE.back, 'BACK LINE']]) {
     const p = toSheet(0, y); text(c, label, p.x, 605, 11, '#e3c794', 'center', 'Arial', 'bold');
   }
@@ -88,6 +89,9 @@ export function createRinkRenderer(seed) {
     draw(ctx, app) {
       ctx.drawImage(cache, 0, 0);
       const m = app.match;
+      const sheet = getIceSheet(app.screen === 'start' ? app.settings.iceSheetId : m.iceSheetId);
+      ctx.fillStyle = sheet.overlay; ctx.fillRect(66, iceTop, 882, iceBottom - iceTop);
+      label(ctx, sheet.name.toUpperCase(), 801, 184, 10, '#d3b580', 'center');
       const active = m.stones.find(s => s.id === m.activeId);
       ctx.save(); ctx.beginPath(); ctx.rect(66, iceTop, 882, iceBottom - iceTop); ctx.clip();
       if (m.delivered < 5 && ['aim', 'rolling'].includes(m.phase)) drawGuardZone(ctx, iceTop, iceBottom);
@@ -167,7 +171,8 @@ function drawOverview(c, app) {
   text(c, 'Hack → far house', 74, 674, 12, '#b6c9be');
   const top = oy - ICE.halfWidth * scale;
   roundRect(c, ox - 7, top - 3, ICE.length * scale + 14, ICE.halfWidth * 2 * scale + 6, 3, '#584a36');
-  c.fillStyle = '#bad2cf'; c.fillRect(ox, top, ICE.length * scale, ICE.halfWidth * 2 * scale);
+  c.fillStyle = getIceSheet(app.screen === 'start' ? app.settings.iceSheetId : m.iceSheetId).tint;
+  c.fillRect(ox, top, ICE.length * scale, ICE.halfWidth * 2 * scale);
   drawHouse(c, ox + ICE.tee * scale, oy, scale);
   for (const y of [ICE.nearHog, ICE.hog, ICE.back]) line(c, ox + y * scale, top, ox + y * scale, oy + ICE.halfWidth * scale, y === ICE.back ? '#657f82' : '#a9584d', 1);
   for (const y of [ICE.hog, ICE.tee, ICE.back]) {

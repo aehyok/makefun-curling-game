@@ -3,13 +3,13 @@ import { ICE } from './config.js';
 import { cloneStones, moving, speedOf, stepPhysics } from './ice-physics.js';
 import { scoreEnd } from './curling-rules.js';
 import { forecastOutcome, scoreLabel, signedScore } from './tactical-forecast.js';
-export function projectRest(stones, id, brushSeconds = 0) {
+export function projectRest(stones, id, brushSeconds = 0, sheetId) {
   const copy = cloneStones(stones), path = [];
   const initial = copy.find(s => s.id === id);
   if (initial) path.push({ x: initial.x, y: initial.y });
   let t = 0, steps = 0;
   while (moving(copy) && t < 90) {
-    stepPhysics(copy, 1 / 90, t < brushSeconds ? id : null);
+    stepPhysics(copy, 1 / 90, t < brushSeconds ? id : null, undefined, sheetId);
     t += 1 / 90;
     const s = copy.find(s => s.id === id);
     if (++steps % 18 === 0 && s?.active) path.push({ x: s.x, y: s.y });
@@ -40,11 +40,11 @@ export function updateTelemetry(t, m, force = false) {
   if (!t || !force && m.elapsed < t.nextForecast) return false;
   t.nextForecast = m.elapsed + 0.45;
   if (!t.baseline) {
-    t.baseline = projectRest(t.initial, t.id);
+    t.baseline = projectRest(t.initial, t.id, 0, m.iceSheetId);
     t.baseline.outcome = forecastOutcome(m, t.baseline.stones, t.id, t.context);
   }
-  t.dry = projectRest(m.stones, t.id);
-  t.brushed = projectRest(m.stones, t.id, 1.5);
+  t.dry = projectRest(m.stones, t.id, 0, m.iceSheetId);
+  t.brushed = projectRest(m.stones, t.id, 1.5, m.iceSheetId);
   t.outcome = forecastOutcome(m, t.dry.stones, t.id, t.context);
   t.dry.outcome = t.outcome;
   t.brushed.outcome = forecastOutcome(m, t.brushed.stones, t.id, t.context);

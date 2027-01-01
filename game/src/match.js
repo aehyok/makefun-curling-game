@@ -2,8 +2,12 @@
 import { cloneStones, stepPhysics, moving } from './ice-physics.js';
 import { launchShot } from './delivery.js';
 import { adjudicate, deliveryContext, scoreEnd, nextHammer } from './curling-rules.js';
+import { getIceSheet } from './ice-sheets.js';
+import { getRivalSkip } from './rival-skips.js';
 export function createMatch(options = {}) {
   return { mode: options.mode ?? 'solo', ends: options.ends ?? 4, difficulty: options.difficulty ?? 'club',
+    iceSheetId: getIceSheet(options.iceSheetId).id, rivalSkipId: getRivalSkip(options.rivalSkipId).id,
+    skipProfile: getRivalSkip(options.rivalSkipId),
     end: 1, hammer: options.hammer ?? 0, delivered: 0, used: [0, 0], totals: [0, 0],
     history: [], stones: [], phase: 'aim', current: 1 - (options.hammer ?? 0),
     activeId: null, nextId: 1, context: null, summary: null, message: 'Choose a line. Trust the ice.',
@@ -39,7 +43,7 @@ export function advanceMatch(m, dt, sweep = false, onImpact) {
   if (m.phase !== 'rolling') return null;
   m.elapsed += dt;
   if (sweep) m.sweepTime += dt;
-  stepPhysics(m.stones, dt, sweep ? m.activeId : null, onImpact);
+  stepPhysics(m.stones, dt, sweep ? m.activeId : null, onImpact, m.iceSheetId);
   if (!moving(m.stones)) return settleDelivery(m);
   return null;
 }
