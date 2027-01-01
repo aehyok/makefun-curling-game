@@ -16,6 +16,7 @@ import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from
 import { tacticalForecast, createSkipAdvice } from '../game/src/tactical-forecast.js';
 import { createShotReplay } from '../game/src/shot-replay.js';
 import { createDeliverySounds, slideState } from '../game/src/delivery-sounds.js';
+import * as drills from '../game/src/tactical-drills.js';
 
 const stone = (id, team, x, y) => createStone(id, team, id, x, y);
 // Exercise the private, pure evaluator without adding a test-only export to the game API.
@@ -184,7 +185,7 @@ test('live main-loop collision callback preserves clack audio and records the co
   const document = { hidden: false, getElementById: () => ({}), addEventListener() {} };
   const context = { ICE, clamp, TEAMS, createRandom, defaultShot, previewShot, createMatch, release, nextEnd,
     executionShot, beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport, tacticalForecast, createSkipAdvice, createShotReplay,
-    createDeliverySounds, slideState,
+    createDeliverySounds, slideState, ...drills,
     speedOf, searchShots, aiShouldSweep, URLSearchParams, location: { search: '' }, document, window: {},
     performance: { now: () => 0 }, requestAnimationFrame(fn) { frame = fn; },
     createAudio: () => ({ unlock() {}, update() {}, cue() {}, clack(force) { clacks.push(force); } }),

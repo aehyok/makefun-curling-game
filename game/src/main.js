@@ -14,12 +14,15 @@ import { createSweepEffects } from './sweep-effects.js';
 import { createRenderer } from './renderer.js';
 import { createMenus } from './menus.js';
 import { stageShot } from './shots.js';
+import { DRILLS, createDrillMatch, drillAim, drillAdvice, gradeDrill, loadDrillStars, saveDrillStars } from './tactical-drills.js';
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? 1924) >>> 0;
 const random = createRandom(seed);
 const audio = createAudio();
 const deliverySounds = createDeliverySounds(audio);
+function drillStorage() { try { return window.localStorage; } catch { return null; } }
 const app = { match: createMatch(), settings: { mode: 'solo', ends: 6, difficulty: 'club', hammer: 0 }, screen: 'start',
+  drill: null, drillAttempts: DRILLS.map(() => 0), bestStars: loadDrillStars(drillStorage()),
   replay: createShotReplay(), advice: createSkipAdvice(), telemetry: null, report: null, tactics: null,
   aim: defaultShot(), preview: null, sweptPreview: null, previewDirty: true, effects: createSweepEffects(),
   time: 0, sweeping: false, measure: false, speed: 5, muted: audio.muted, thinking: false, frozen: false };
@@ -32,6 +35,7 @@ function canAim() { return !app.replay.playing && app.screen === 'game' && app.m
 function clearDeliveryHistory() { app.replay.clear(); app.advice.cancel(); app.telemetry = app.report = app.tactics = null; }
 function clearAI() { aiSearch = null; aiKey = ''; aiReady = null; wait = 0; app.thinking = false; }
 function start() {
+  app.drill = null;
   app.match = createMatch(app.settings); app.screen = 'game'; app.effects.clear();
   clearDeliveryHistory();
   app.aim = defaultShot(); app.previewDirty = true; app.sweeping = false; app.measure = false;
@@ -39,13 +43,33 @@ function start() {
   const message = `Match started. ${TEAMS[app.match.current].name} deliver first. ${TEAMS[app.match.hammer].name} have hammer.`;
   app.match.message = message; document.getElementById('status').textContent = message;
 }
+function startDrill(index) {
+  if (!Number.isInteger(index) || !DRILLS[index]) return;
+  app.match = createDrillMatch(index); app.screen = 'game';
+  app.drill = { index, attempts: app.drillAttempts[index], adviceUsed: false, result: null };
+  clearDeliveryHistory(); clearAI(); app.effects.clear();
+  app.aim = drillAim(index); app.preview = app.sweptPreview = null; app.previewDirty = true;
+  app.sweeping = app.measure = false; accumulator = 0; input.reset();
+  document.getElementById('status').textContent = `${DRILLS[index].name}. ${DRILLS[index].objective}`;
+}
+function finishDrill() {
+  const d = app.drill;
+  d.result = gradeDrill(d.index, app.match, { adviceUsed: d.adviceUsed });
+  const saved = saveDrillStars(drillStorage(), d.index, d.result.stars);
+  app.bestStars = app.bestStars.map((best, i) => Math.max(best, saved[i], i === d.index ? d.result.stars : 0));
+  app.screen = 'drill-result';
+  app.match.message = d.result.explanation;
+  document.getElementById('status').textContent = `${d.result.success ? 'Drill complete' : 'Try again'}. ${d.result.stars} stars. ${d.result.explanation}`;
+}
 function doRelease(spec, ai = false) {
   if (!release(app.match, spec)) return;
+  if (app.drill) app.drill.attempts = ++app.drillAttempts[app.drill.index];
   deliverySounds.begin(app.match);
   app.advice.cancel(); app.telemetry = beginTelemetry(app.match); app.replay.begin(app.match); app.tactics = null;
   app.effects.clear(); app.preview = app.sweptPreview = null; app.sweeping = false; input.reset(); accumulator = 0;
   if (ai) app.match.message = `The Herons call: ${spec.call}. Their skip will brush when needed.`;
   else app.match.message = 'Hold SPACE or mouse on the ice to sweep. Carry more, curl less.';
+  if (app.drill?.index === 1) app.match.message = 'Let it run to 30 m, then hold Space until rest. Watch for BRUSH NOW.';
 }
 function dispatch(action, value) {
   if (app.frozen) return;
@@ -57,7 +81,7 @@ function dispatch(action, value) {
   if (action !== 'blur') { audio.unlock(); if (!['aim', 'weight', 'mute'].includes(action)) audio.click(); }
   if (action === 'mute') { app.muted = audio.toggle(); return; }
   if (action === 'replay') {
-    if (app.screen === 'game' && app.replay.open(app.match)) { input.reset(); accumulator = 0; }
+    if (['game', 'drill-result'].includes(app.screen) && app.replay.open(app.match)) { input.reset(); accumulator = 0; }
     return;
   }
   if (action === 'speed') { app.speed = app.speed === 5 ? 8 : app.speed === 8 ? 12 : 5; return; }
@@ -73,21 +97,34 @@ function dispatch(action, value) {
   }
   if (action === 'resume') { app.screen = 'game'; return; }
   if (action === 'home') {
+    app.drill = null;
     clearDeliveryHistory();
     const settings = { ...app.settings }; app.effects.clear(); stageShot(app, 'start', seed); app.settings = settings;
     clearDeliveryHistory(); clearAI(); app.preview = null; return;
   }
+  if (action === 'drill-picker' && ['start', 'game', 'pause', 'drill-result'].includes(app.screen)) {
+    // A fresh resting lesson board replaces setup scenery or the previous attempt.
+    startDrill(app.drill?.index ?? 1);
+    app.previewDirty = false;
+    app.screen = 'drill-picker'; return;
+  }
+  if (action === 'drill' && app.screen === 'drill-picker') { startDrill(Number(value)); return; }
+  if (action === 'retry-drill' && app.drill && ['game', 'pause', 'drill-result'].includes(app.screen)) { startDrill(app.drill.index); return; }
+  if (action === 'next-drill' && app.drill?.result && app.screen === 'drill-result') { startDrill((app.drill.index + 1) % DRILLS.length); return; }
   if (action === 'mode' && app.screen === 'start') { app.settings.mode = value; return; }
   if (action === 'ends' && app.screen === 'start') { app.settings.ends = Number(value); return; }
   if (action === 'difficulty' && app.screen === 'start' && app.settings.mode === 'solo' && ['apprentice', 'club', 'veteran'].includes(value)) { app.settings.difficulty = value; return; }
   if (action === 'hammer' && app.screen === 'start' && ['0', '1'].includes(String(value))) { app.settings.hammer = Number(value); return; }
   if (action === 'start' || action === 'rematch') { start(); return; }
   if (action === 'next') {
+    if (app.drill) return;
     if (nextEnd(app.match)) { clearDeliveryHistory(); app.effects.clear(); app.aim = defaultShot(); app.previewDirty = true; clearAI(); }
     return;
   }
   if (action === 'confirm') {
     if (app.screen === 'start') start();
+    else if (app.screen === 'drill-result') startDrill(app.drill.index);
+    else if (app.screen === 'drill-picker') return;
     else if (app.screen === 'help') app.screen = previousScreen;
     else if (app.screen === 'pause') app.screen = 'game';
     else if (app.match.phase === 'end') dispatch('next');
@@ -97,6 +134,7 @@ function dispatch(action, value) {
   }
   if (!canAim()) return;
   if (action === 'advice') {
+    if (app.drill) app.drill.adviceUsed = true;
     if (app.advice.pending) app.advice.cancel(); else app.advice.start(app.match, app.aim);
     return;
   }
@@ -147,12 +185,13 @@ function frame(now) {
     if (app.replay.playing) app.replay.advance(dt);
     else if (app.screen === 'game') {
       app.time += dt;
-      const advice = app.advice.advance(m, app.aim);
+      let advice = app.advice.advance(m, app.aim);
       if (advice && canAim()) {
-        app.aim = { ...advice, kind: advice.call.toLowerCase().includes('guard') ? 'guard' : advice.weight > 44 ? 'hit' : 'draw' };
-        app.previewDirty = true; m.message = `Skip suggests: ${advice.call}. Adjust or deliver when ready.`;
+        if (app.drill) advice = drillAdvice(app.drill.index, advice);
+        app.aim = { ...advice, kind: advice.kind ?? (advice.call.toLowerCase().includes('guard') ? 'guard' : advice.weight > 44 ? 'hit' : 'draw') };
+        app.previewDirty = true; m.message = `Skip suggests: ${advice.call}. ${app.drill ? 'Advice caps this attempt at two stars.' : 'Adjust or deliver when ready.'}`;
       }
-      if (m.phase === 'aim' && m.mode === 'solo' && m.current === 1) advanceAI(dt);
+      if (!app.drill && m.phase === 'aim' && m.mode === 'solo' && m.current === 1) advanceAI(dt);
       if (m.phase === 'rolling') {
         accumulator += dt * app.speed;
         while (accumulator >= 1 / 90 && m.phase === 'rolling') {
@@ -179,6 +218,7 @@ function frame(now) {
             clearAI(); input.reset();
             if (m.phase === 'aim' && !result.message) m.message = `${TEAMS[m.current].name} to deliver. Choose your next line.`;
             document.getElementById('status').textContent = result.message || `${TEAMS[m.current].name} to deliver.`;
+            if (app.drill) finishDrill();
           }
         }
         if (m.phase === 'rolling') updateTelemetry(app.telemetry, m);
@@ -212,6 +252,7 @@ if (params.has('shot')) {
 // A diagnostic snapshot is read-only: useful for accessibility and offline CLI smoke checks.
 window.__emberfrost = { snapshot: () => ({ screen: app.screen, phase: app.match.phase, end: app.match.end,
   hammer: app.match.hammer, current: app.match.current, delivered: app.match.delivered,
-  totals: [...app.match.totals], stones: app.match.stones.filter(s => s.active).length }) };
+  totals: [...app.match.totals], stones: app.match.stones.filter(s => s.active).length,
+  drill: app.drill ? { index: app.drill.index, result: app.drill.result ? { ...app.drill.result } : null, attempts: app.drill.attempts } : null }) };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); dispatch('blur'); } });
 requestAnimationFrame(frame);

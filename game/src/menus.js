@@ -2,6 +2,8 @@
 import { TEAMS } from './config.js';
 import { scoreLabel } from './tactical-forecast.js';
 import { carryLabel } from './shot-telemetry.js';
+import { DRILLS } from './tactical-drills.js';
+const starLabel = n => '★'.repeat(n) + '☆'.repeat(3 - n);
 export function endExplanation(m) {
   const s = m.summary, last = m.history.at(-1), name = t => t === 0 ? 'Foxes' : 'Herons';
   if (!s || !last) return '';
@@ -13,6 +15,8 @@ export function endExplanation(m) {
 export function currentFeedback(app) {
   const m = app.match;
   if (app.replay?.playing) return 'Replay only. Score, turn and called shot are unchanged.';
+  if (app.screen === 'drill-picker') return `Board preview: ${DRILLS[app.drill.index].name}. Choose a challenge from the list.`;
+  if (app.drill?.result) return app.drill.result.explanation;
   if (app.advice?.pending) return 'Skip is comparing legal shots… T or adjust aim to cancel.';
   if (['end', 'finished'].includes(m.phase)) return endExplanation(m);
   if (/^(Five-rock rule:|Hogged:|Out of play:)/.test(m.message)) return m.message;
@@ -35,22 +39,26 @@ export function createMenus(dispatch) {
   function update(app) {
     const m = app.match, ai = m.mode === 'solo' && m.current === 1, rolling = m.phase === 'rolling';
     const replaying = !!app.replay?.playing;
-    const review = ['end', 'finished'].includes(m.phase);
+    const drill = app.drill ? DRILLS[app.drill.index] : null;
+    const picker = app.screen === 'drill-picker';
+    const review = !!app.drill?.result || ['end', 'finished'].includes(m.phase);
     const locked = replaying || app.screen !== 'game' || m.phase !== 'aim' || ai;
     const t = TEAMS[m.current];
-    set('turn-label', review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
-    set('team-label', review ? m.phase === 'finished' ? 'Match complete' : `End ${m.end} complete` : t.name);
+    panel.classList.toggle('drill-mode', !!drill);
+    set('turn-label', picker ? 'CLUB DRILLS / PICKER' : drill ? `CLUB DRILL ${app.drill.index + 1} / ${DRILLS.length}` : review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
+    set('team-label', picker ? 'Choose a drill' : drill ? drill.name : review ? m.phase === 'finished' ? 'Match complete' : `End ${m.end} complete` : t.name);
     document.getElementById('team-label').style.color = t.light;
-    set('stone-label', review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
-    document.getElementById('aim-controls').hidden = rolling || review;
+    set('stone-label', picker ? '4 CHALLENGES · SAVED BEST STARS' : drill ? `${review ? 'SHOT COMPLETE' : 'ONE FOXES DELIVERY'} · HAMMER` : review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
+    set('review-copy', picker ? `Preview: ${drill.name}. Choose a drill on the left to start your one-stone challenge.` : drill ? 'One shot, one decision. Review your result, retry the same board, or replay your delivery.' : 'All sixteen stones are delivered. Review the button measurements, then continue with the end summary.');
+    document.getElementById('aim-controls').hidden = picker || rolling || review;
     document.getElementById('rolling-controls').hidden = !rolling;
-    document.getElementById('review-controls').hidden = !review;
+    document.getElementById('review-controls').hidden = !picker && !review;
     set('weight-value', app.aim.weight.toFixed(1) + ' m');
     document.getElementById('weight').value = String(app.aim.weight);
     document.getElementById('weight').disabled = locked;
     set('spin', app.aim.spin === 1 ? '↻ In-turn (CW)' : '↺ Out-turn (CCW)');
     for (const el of panel.querySelectorAll('button')) el.disabled = locked;
-    document.getElementById('replay').disabled = app.screen !== 'game' || rolling || !app.replay?.available;
+    document.getElementById('replay').disabled = !['game', 'drill-result'].includes(app.screen) || rolling || !app.replay?.available;
     set('replay', replaying ? 'Close replay B' : 'Replay B');
     document.getElementById('replay-controls').hidden = !replaying;
     document.getElementById('replay-bar').value = app.replay?.progress ?? 0;
@@ -60,7 +68,8 @@ export function createMenus(dispatch) {
     const sweep = document.getElementById('sweep');
     sweep.disabled = replaying || app.screen !== 'game' || !rolling || ai;
     sweep.setAttribute('aria-pressed', String(app.sweeping));
-    set('brush-state', app.sweeping ? 'BRUSHING · MORE CARRY / LESS CURL' : ai ? 'The Herons’ skip brushes when needed.' : 'Press and hold the button, Space, or the ice.');
+    const carryDrill = drill?.id === 'carry', active = m.stones.find(s => s.id === m.activeId);
+    set('brush-state', carryDrill && rolling ? active?.y >= 30 ? 'BRUSH NOW · Hold Space or this button until rest.' : 'Wait to brush: let the stone reach 30 m first.' : app.sweeping ? 'BRUSHING · MORE CARRY / LESS CURL' : ai ? 'The Herons’ skip brushes when needed.' : 'Press and hold the button, Space, or the ice.');
     const live = app.telemetry;
     if (rolling && live) {
       set('live-telemetry', `${live.speed.toFixed(2)} m/s  ·  ${live.weight.toFixed(1)} m release\n${live.spin === 1 ? '↻ CW / right curl' : '↺ CCW / left curl'}  ·  hog ${live.split === null ? '—' : live.split.toFixed(2) + 's'}\nBrush ${live.brushing.toFixed(1)}s  ·  ${carryLabel(live)}\nProjected: ${live.outcome ? scoreLabel(live.outcome.score) : 'calculating…'}`);
@@ -80,10 +89,12 @@ export function createMenus(dispatch) {
     document.getElementById('measure').classList.toggle('selected', app.measure);
     set('pause', app.screen === 'pause' ? 'Resume ▷' : 'Pause Ⅱ');
     const type = replaying ? '' : app.screen !== 'game' ? app.screen : ['end', 'finished'].includes(m.phase) ? m.phase : '';
-    const key = `${type}:${app.settings.mode}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}`;
+    const key = `${type}:${app.settings.mode}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}:${app.drill?.index}:${app.drill?.attempts}:${app.drill?.result?.stars}:${app.bestStars?.join(',')}`;
     if (key === menuKey) return;
     menuKey = key;
     menu.hidden = !type; menu.className = `menu ${type}`;
+    menu.setAttribute('role', type === 'drill-result' ? 'dialog' : 'region');
+    menu.setAttribute('aria-label', type === 'drill-result' ? 'Club drill result' : type === 'drill-picker' ? 'Choose a club drill' : 'Match menu');
     if (!type) { menu.innerHTML = ''; return; }
     if (type === 'start') {
       menu.innerHTML = `<div class="eyebrow">WELCOME TO THE NIGHT SHEET</div><h1>The lanterns are lit.</h1>
@@ -95,10 +106,29 @@ export function createMenus(dispatch) {
         <fieldset class="difficulty-options" ${app.settings.mode === 'local' ? 'disabled' : ''}><legend class="row-label">SOLO SKIP / DIFFICULTY</legend><div class="row">${['apprentice', 'club', 'veteran'].map(level => `<button data-action="difficulty" data-value="${level}" ${app.settings.mode === 'local' ? 'disabled' : ''} class="${(app.settings.difficulty ?? 'club') === level ? 'selected' : ''}">${level[0].toUpperCase() + level.slice(1)}</button>`).join('')}</div></fieldset>
         <span class="row-label">FIRST HAMMER / LAST STONE</span><div class="row">${TEAMS.map((team, i) => `<button data-action="hammer" data-value="${i}" class="${(app.settings.hammer ?? 0) === i ? 'selected' : ''}">${team.name}</button>`).join('')}</div>
         <div class="row start-row"><button class="primary" data-action="start">Step onto the ice  ↵</button><button data-action="help">How to play</button></div>
+        <div class="row club-entry"><button data-action="drill-picker">Club drills <span>4 one-stone challenges →</span></button></div>
         <p class="fine">${app.settings.mode === 'solo' ? `You lead the Ember Foxes · ${app.settings.hammer === 1 ? 'Herons deliver last.' : 'first hammer is yours.'}` : `${TEAMS[app.settings.hammer ?? 0].name} deliver last. Share the controls.`}</p>`;
+    } else if (type === 'drill-picker') {
+      menu.innerHTML = `<div class="eyebrow">TACTICAL CLUB DRILLS / ONE STONE EACH</div><h1>Make the shot that matters.</h1>
+        <p class="intro">One shot per board · Best stars saved on this browser.</p>
+        <div class="drill-list">${DRILLS.map((d, i) => `<button data-action="drill" data-value="${i}"><span class="drill-heading"><strong>${i + 1}. ${d.name}</strong><span class="stars" aria-label="Best ${app.bestStars?.[i] ?? 0} of 3 stars">${starLabel(app.bestStars?.[i] ?? 0)}</span></span><span class="drill-lesson">${d.lesson}</span></button>`).join('')}</div>
+        <p class="fine">3 stars: within 0.30 m · 2: within 0.90 m · 1: goal met.<br>Ask skip for a proven line (maximum 2 stars).</p>
+        <div class="row"><button data-action="home">Back to setup</button></div>`;
+    } else if (type === 'drill-result') {
+      const r = app.drill.result;
+      menu.innerHTML = `<div class="eyebrow">CLUB DRILL ${app.drill.index + 1} / ${DRILLS.length} · ATTEMPT ${app.drill.attempts}</div>
+        <h1>${r.success ? 'A shot worth keeping.' : 'Read it. Try it again.'}</h1>
+        <div class="result-stars stars" aria-label="${r.stars} of 3 stars">${starLabel(r.stars)}</div>
+        <p class="result-outcome">${r.success ? 'SUCCESS' : 'NOT QUITE'} · ${drill.name}</p>
+        <p class="intro">${r.explanation}</p><p class="fine">${r.adviceUsed ? 'Skip advice used · maximum two stars.' : 'No skip advice used.'} Best: ${starLabel(app.bestStars[app.drill.index])}</p>
+        <div class="row start-row"><button class="primary" data-action="retry-drill">Retry ↵</button><button data-action="next-drill">${app.drill.index === DRILLS.length - 1 ? 'Next drill · loop to 1' : 'Next drill →'}</button></div>
+        <div class="row"><button data-action="replay">Replay shot · B</button><button data-action="drill-picker">Drill picker</button></div>
+        <div class="row"><button data-action="home">Back to setup</button></div>`;
     } else if (type === 'pause') {
-      menu.innerHTML = `<div class="eyebrow">A MOMENT BY THE FIRE</div><h1>The ice can wait.</h1><p class="intro">Match paused. Every stone is right where you left it.</p>
-        <div class="row"><button class="primary" data-action="resume">Back to the sheet ↵</button><button data-action="help">Rules & controls</button></div><button data-action="home">End match / setup</button>`;
+      menu.innerHTML = `<div class="eyebrow">A MOMENT BY THE FIRE</div><h1>The ice can wait.</h1><p class="intro">${drill ? 'Drill paused. Retry restores the original board and aim.' : 'Match paused. Every stone is right where you left it.'}</p>
+        <div class="row"><button class="primary" data-action="resume">Back to the sheet ↵</button><button data-action="help">Rules & controls</button></div>
+        ${drill ? '<div class="row"><button data-action="retry-drill">Retry current drill</button><button data-action="drill-picker">Drill picker</button></div>' : ''}
+        <div class="row"><button data-action="home">${drill ? 'Back to setup' : 'End match / setup'}</button></div>`;
     } else if (type === 'help') {
       menu.classList.add('help');
       menu.innerHTML = `<div class="eyebrow">THE CLUB HANDBOOK</div><h1>A good line goes a long way.</h1><div class="rules-grid">

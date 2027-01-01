@@ -36,6 +36,19 @@ The design space is 1280 × 720 and scales uniformly with letterboxing. The main
 - Choose **4, 6 or 8 ends** and which team has the **first hammer**. Defaults are six ends and Foxes hammer, with Herons delivering first. Solo difficulty is disabled in hot-seat mode. Rematches retain these settings. Tied matches continue into extra ends until an end produces a leader.
 - The end summary explains the score, steal or blank and the resulting hammer transfer. Inspect distances or replay the last shot before continuing. Crowded distance lists scroll inside the summary instead of overflowing. Final results offer a rematch. Pause and rules are available from the toolbar.
 
+## Tactical Club drills
+
+Choose **Club drills** on the setup screen for four single-player, one-stone challenges:
+
+1. **Draw to the button:** find the pocket between both teams' counters and rest your delivery within 0.60 m of center.
+2. **Brush for carry:** carry genuinely short weight into the house with at least 0.5 seconds of brushing; your delivered stone must count. Simply increasing weight cannot bypass the brushing lesson: the same unbrushed shot must stop before the house.
+3. **Take the shot stone:** remove the central Heron #8 from play and leave the Foxes lying shot. Merely displacing that designated stone does not pass.
+4. **Two to win:** trailing 3–4 on the final hammer delivery, curl around a center guard, add a second counter and score at least two to win. The direct button draw is blocked.
+
+Each lesson uses the normal delivery, 90 Hz live integrator, adjudication, scoring, telemetry and shot replay. There is no opponent follow-up: the result appears immediately after your stone settles. **Retry** (also in Pause) restores the exact board and starting aim; **Next drill**, **Drill picker** and **Back to setup** stay available on the result. Replay temporarily hides the result and returns to it unchanged when closed.
+
+Success earns 1–3 stars: three for a delivered stone within 0.30 m, two within 0.90 m, otherwise one for meeting the goal. Failure always earns zero. **Ask skip / T** runs the existing cooperative search, verifies its suggestion against the drill's actual goal at 90 Hz, and substitutes a proven fallback when needed (including short weight for carry and draw weight for the button lesson). It never auto-delivers and caps that attempt at two stars. In the carry lesson, hold Space when **BRUSH NOW** appears at the 30 m approach to the far hog until rest; brushing from the hack can overshoot. Best stars are saved locally with corrupt/unavailable-storage handling; attempts count releases during the session. Normal solo/local setup remains unchanged.
+
 ## Controls
 
 | Action | Mouse | Keyboard |
@@ -105,6 +118,7 @@ Everything shipped to the browser is under `game/`:
 | `forecast-overlay.js` | Deterministic obstacle-aware card / diameter-key placement and readable two-option forecast legend |
 | `shot-replay.js` | Bounded actual-motion recording, brushing / impacts, adjudicated final state and non-destructive playback |
 | `match.js` | Alternating deliveries, end history, totals, regulation and extra-end state machine |
+| `tactical-drills.js` | Independent one-shot lesson fixtures, verified skip lines, adjudicated grading and validated best-star storage |
 | `skip-ai.js` | Legal candidate search, doubles, difficulty errors, Veteran refinement and AI brushing |
 | `input.js` | Pointer aiming, click-to-weight, keyboard input and hold-to-sweep input |
 | `audio.js` | Gesture-unlocked layered foley, panning, bounded voices, master compression and persisted mute |

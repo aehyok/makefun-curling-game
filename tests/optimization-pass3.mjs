@@ -11,6 +11,7 @@ import * as ai from '../game/src/skip-ai.js';
 import * as telemetry from '../game/src/shot-telemetry.js';
 import * as tactics from '../game/src/tactical-forecast.js';
 import * as replay from '../game/src/shot-replay.js';
+import * as drills from '../game/src/tactical-drills.js';
 import { adjudicate, deliveryContext, scoreEnd } from '../game/src/curling-rules.js';
 import { createRandom } from '../game/src/random.js';
 import { createSweepEffects } from '../game/src/sweep-effects.js';
@@ -252,7 +253,7 @@ function elements() {
 }
 function mainHarness() {
   const dom = elements(); let frame, aiSteps = 0;
-  const context = { ...config, ...physics, ...delivery, ...match, ...ai, ...telemetry, ...tactics, ...replay,
+  const context = { ...config, ...physics, ...delivery, ...match, ...ai, ...telemetry, ...tactics, ...replay, ...drills,
     createDeliverySounds, slideState,
     createRandom, createSweepEffects, URLSearchParams, performance: { now: () => 0 }, location: { search: '' },
     document: { hidden: false, getElementById: dom.get, addEventListener() {} }, window: {},

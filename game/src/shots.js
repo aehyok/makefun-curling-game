@@ -5,7 +5,19 @@ import { defaultShot } from './delivery.js';
 import { scoreEnd, nextHammer } from './curling-rules.js';
 import { createRandom } from './random.js';
 import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from './shot-telemetry.js';
+import { DRILLS, createDrillMatch, drillAdvice } from './tactical-drills.js';
 export function stageShot(app, name, seed) {
+  if (name === 'drill') {
+    app.match = createDrillMatch(1); app.aim = drillAdvice(1);
+    app.drill = { index: 1, attempts: 1, adviceUsed: false, result: null };
+    app.bestStars ??= DRILLS.map(() => 0);
+    app.screen = 'game'; app.time = 22; app.measure = false;
+    app.preview = app.sweptPreview = app.tactics = app.report = null;
+    app.effects.clear(); app.replay?.clear();
+    traceBrushDelivery(app.match, app, 36.65);
+    app.sweeping = true; app.match.message = DRILLS[1].objective;
+    return;
+  }
   const random = createRandom(seed);
   const m = createMatch({ ends: 6, hammer: 0 });
   m.end = 3; m.totals = [2, 3];
