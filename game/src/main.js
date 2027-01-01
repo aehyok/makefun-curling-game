@@ -15,6 +15,8 @@ import { createRenderer } from './renderer.js';
 import { createMenus } from './menus.js';
 import { stageShot } from './shots.js';
 import { DRILLS, createDrillMatch, drillAim, drillAdvice, gradeDrill, loadDrillStars, saveDrillStars } from './tactical-drills.js';
+import { BONSPIEL_ROUNDS, loadBonspielProgress, saveBonspielProgress, getBonspielRound, advanceBonspielProgress, resetBonspielProgress } from './bonspiel.js';
+import { summarizeTeamStats } from './match-stats.js';
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed') ?? 1924) >>> 0;
 const random = createRandom(seed);
@@ -23,6 +25,7 @@ const deliverySounds = createDeliverySounds(audio);
 function drillStorage() { try { return window.localStorage; } catch { return null; } }
 const app = { match: createMatch(), settings: { mode: 'solo', ends: 6, difficulty: 'club', hammer: 0, iceSheetId: 'alpine', rivalSkipId: 'maren' }, screen: 'start',
   drill: null, drillAttempts: DRILLS.map(() => 0), bestStars: loadDrillStars(drillStorage()),
+  bonspiel: null, bonspielProgress: loadBonspielProgress(drillStorage()),
   replay: createShotReplay(), advice: createSkipAdvice(), telemetry: null, report: null, tactics: null,
   aim: defaultShot(), preview: null, sweptPreview: null, previewDirty: true, effects: createSweepEffects(),
   time: 0, sweeping: false, measure: false, speed: 5, muted: audio.muted, thinking: false, frozen: false };
@@ -34,17 +37,37 @@ let previousScreen = 'start', aiSearch = null, aiKey = '', aiReady = null, wait 
 function canAim() { return !app.replay.playing && app.screen === 'game' && app.match.phase === 'aim' && !(app.match.mode === 'solo' && app.match.current === 1); }
 function clearDeliveryHistory() { app.replay.clear(); app.advice.cancel(); app.telemetry = app.report = app.tactics = null; }
 function clearAI() { aiSearch = null; aiKey = ''; aiReady = null; wait = 0; app.thinking = false; }
-function start() {
-  app.drill = null;
-  app.match = createMatch(app.settings); app.screen = 'game'; app.effects.clear();
+function start(settings = app.settings) {
+  app.drill = app.bonspiel = null;
+  app.match = createMatch(settings); app.screen = 'game'; app.effects.clear();
   clearDeliveryHistory();
   app.aim = defaultShot(); app.previewDirty = true; app.sweeping = false; app.measure = false;
   clearAI(); accumulator = 0; input.reset();
   const message = `Match started. ${TEAMS[app.match.current].name} deliver first. ${TEAMS[app.match.hammer].name} have hammer.`;
   app.match.message = message; document.getElementById('status').textContent = message;
 }
+function startBonspiel() {
+  const round = getBonspielRound(app.bonspielProgress);
+  start({ ...round, mode: 'solo', hammer: 0 });
+  app.bonspiel = { round: app.bonspielProgress.round, completed: false, won: null };
+  document.getElementById('status').textContent = `Alpine Bonspiel · ${round.name}. ${app.match.message}`;
+}
+function finishBonspiel() {
+  const cup = app.bonspiel, m = app.match;
+  if (!cup || cup.completed || m.phase !== 'finished') return;
+  cup.completed = true; cup.won = m.totals[0] > m.totals[1];
+  // Persist at the result, not the Next button, so a reload cannot lose a completed win.
+  app.bonspielProgress = saveBonspielProgress(drillStorage(),
+    advanceBonspielProgress(app.bonspielProgress, cup.won ? 0 : 1));
+}
+function continueBonspiel() {
+  if (!app.bonspiel?.completed || app.match.phase !== 'finished') return;
+  if (app.bonspielProgress.champion) dispatch('home');
+  else startBonspiel();
+}
 function startDrill(index) {
   if (!Number.isInteger(index) || !DRILLS[index]) return;
+  app.bonspiel = null;
   app.match = createDrillMatch(index); app.screen = 'game';
   app.drill = { index, attempts: app.drillAttempts[index], adviceUsed: false, result: null };
   clearDeliveryHistory(); clearAI(); app.effects.clear();
@@ -97,13 +120,18 @@ function dispatch(action, value) {
   }
   if (action === 'resume') { app.screen = 'game'; return; }
   if (action === 'home') {
-    app.drill = null;
+    app.drill = app.bonspiel = null;
     clearDeliveryHistory();
     const settings = { ...app.settings }; app.effects.clear(); stageShot(app, 'start', seed); app.settings = settings;
     const setup = createMatch(settings);
     app.match.iceSheetId = setup.iceSheetId; app.match.rivalSkipId = setup.rivalSkipId; app.match.skipProfile = setup.skipProfile;
     clearDeliveryHistory(); clearAI(); app.preview = null; return;
   }
+  if (action === 'bonspiel-start' && app.screen === 'start') {
+    if (app.bonspielProgress.champion) app.bonspielProgress = resetBonspielProgress(drillStorage());
+    startBonspiel(); return;
+  }
+  if (action === 'bonspiel-next' && app.screen === 'game') { continueBonspiel(); return; }
   if (action === 'drill-picker' && ['start', 'game', 'pause', 'drill-result'].includes(app.screen)) {
     // A fresh resting lesson board replaces setup scenery or the previous attempt.
     startDrill(app.drill?.index ?? 1);
@@ -140,7 +168,7 @@ function dispatch(action, value) {
     else if (app.screen === 'help') app.screen = previousScreen;
     else if (app.screen === 'pause') app.screen = 'game';
     else if (app.match.phase === 'end') dispatch('next');
-    else if (app.match.phase === 'finished') start();
+    else if (app.match.phase === 'finished') { if (app.bonspiel) continueBonspiel(); else start(); }
     else if (canAim()) doRelease(app.aim);
     return;
   }
@@ -151,6 +179,7 @@ function dispatch(action, value) {
     return;
   }
   if (['aim', 'weight', 'spin', 'in-turn', 'out-turn', 'preset', 'deliver'].includes(action)) app.advice.cancel();
+  if (['aim', 'weight', 'spin', 'in-turn', 'out-turn', 'preset'].includes(action) && app.match.message.startsWith('Skip suggests:')) app.match.message = 'Line adjusted. Choose your delivery.';
   if (action === 'aim') { Object.assign(app.aim, value); app.previewDirty = true; }
   if (action === 'deliver') doRelease(app.aim);
   if (action === 'weight') { app.aim.weight = clamp(value, 29, 59); app.previewDirty = true; }
@@ -231,6 +260,7 @@ function frame(now) {
             if (m.phase === 'aim' && !result.message) m.message = `${TEAMS[m.current].name} to deliver. Choose your next line.`;
             document.getElementById('status').textContent = result.message || `${TEAMS[m.current].name} to deliver.`;
             if (app.drill) finishDrill();
+            else finishBonspiel();
           }
         }
         if (m.phase === 'rolling') updateTelemetry(app.telemetry, m);
@@ -266,6 +296,8 @@ window.__emberfrost = { snapshot: () => ({ screen: app.screen, phase: app.match.
   iceSheetId: app.match.iceSheetId, rivalSkipId: app.match.rivalSkipId, settings: { ...app.settings },
   hammer: app.match.hammer, current: app.match.current, delivered: app.match.delivered,
   totals: [...app.match.totals], stones: app.match.stones.filter(s => s.active).length,
+  stats: [0, 1].map(team => summarizeTeamStats(app.match.stats, team)),
+  bonspiel: { active: app.bonspiel ? { ...app.bonspiel, name: BONSPIEL_ROUNDS[app.bonspiel.round].name } : null, progress: { ...app.bonspielProgress } },
   drill: app.drill ? { index: app.drill.index, result: app.drill.result ? { ...app.drill.result } : null, attempts: app.drill.attempts } : null }) };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { input.reset(); dispatch('blur'); } });
 requestAnimationFrame(frame);

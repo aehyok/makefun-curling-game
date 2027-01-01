@@ -33,6 +33,31 @@ export function drawHouse(c, x, y, scale, quiet = false) {
   circle(c, x, y, 0.1524 * scale, '#eef1df', '#9c7856', 1);
   circle(c, x, y, 1.5, '#876947');
 }
+function drawSkipBroom(c, app) {
+  const target = toSheet(app.aim.aimX, app.aim.aimY);
+  const suggested = app.match.message.startsWith('Skip suggests:');
+  c.save();
+  if (suggested) {
+    const halo = c.createRadialGradient(target.x, target.y, 4, target.x, target.y, 34);
+    halo.addColorStop(0, '#f2cc8170'); halo.addColorStop(1, '#f2cc8100');
+    circle(c, target.x, target.y, 34, halo);
+  }
+  c.translate(target.x, target.y); c.rotate(app.aim.spin === -1 ? -0.24 : 0.24);
+  // Carbon shaft, brass ferrule and a stitched fabric head, with the pad on the aim mark.
+  line(c, -30, -28, 0, 0, '#14333cdc', 5);
+  line(c, -30, -29, 0, -1, '#e4e7d8', 2);
+  roundRect(c, -16, -6, 32, 12, 5, '#19353b', '#fff2cf', 1.5);
+  roundRect(c, -13, -3, 26, 6, 3, suggested ? '#f5cf88' : '#d6ac6a', '#9b743f', 1);
+  for (const x of [-7, 0, 7]) line(c, x, -2, x, 2, '#735b3e', 1);
+  c.restore();
+  if (suggested) {
+    const x = Math.max(125, Math.min(889, target.x));
+    const y = Math.max(VIEW.originY - ICE.halfWidth * VIEW.scale + 22, Math.min(563, target.y + 27));
+    roundRect(c, x - 49, y - 12, 98, 19, 4, '#142c32ed', '#c7a979');
+    label(c, "SKIP'S BROOM", x, y + 1, 10, '#f5d69e', 'center');
+  }
+}
+
 export function createRinkRenderer(seed) {
   const cache = document.createElement('canvas'); cache.width = 1280; cache.height = 720;
   const c = cache.getContext('2d'), random = createRandom(seed);
@@ -116,6 +141,7 @@ export function createRinkRenderer(seed) {
       for (const s of m.stones) if (s.active) {
         const p = toSheet(s.x, s.y); drawStone(ctx, s, p.x, p.y, VIEW.scale, score.scoring.includes(s.id));
       }
+      if (app.screen === 'game' && m.phase === 'aim' && app.aim && !app.replay?.playing) drawSkipBroom(ctx, app);
       drawRingKey(ctx, app);
       if (app.screen === 'game') drawForecastCard(ctx, app);
       ctx.restore();

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { test } from 'node:test';
+import * as bonspiel from '../game/src/bonspiel.js';
+import * as stats from '../game/src/match-stats.js';
 import { ICE, clamp, TEAMS } from '../game/src/config.js';
 import { createStone, speedOf } from '../game/src/ice-physics.js';
 import { scoreEnd, buttonDistance, inHouse } from '../game/src/curling-rules.js';
@@ -185,7 +187,7 @@ test('live main-loop collision callback preserves clack audio and records the co
   const document = { hidden: false, getElementById: () => ({}), addEventListener() {} };
   const context = { ICE, clamp, TEAMS, createRandom, defaultShot, previewShot, createMatch, release, nextEnd,
     executionShot, beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport, tacticalForecast, createSkipAdvice, createShotReplay,
-    createDeliverySounds, slideState, ...drills,
+    createDeliverySounds, slideState, ...drills, ...bonspiel, ...stats,
     speedOf, searchShots, aiShouldSweep, URLSearchParams, location: { search: '' }, document, window: {},
     performance: { now: () => 0 }, requestAnimationFrame(fn) { frame = fn; },
     createAudio: () => ({ unlock() {}, update() {}, cue() {}, clack(force) { clacks.push(force); } }),

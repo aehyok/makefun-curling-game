@@ -5,7 +5,16 @@ import { carryLabel } from './shot-telemetry.js';
 import { DRILLS } from './tactical-drills.js';
 import { ICE_SHEETS, getIceSheet } from './ice-sheets.js';
 import { RIVAL_SKIPS, getRivalSkip } from './rival-skips.js';
+import { summarizeTeamStats } from './match-stats.js';
+import { BONSPIEL_ROUNDS, getBonspielRound } from './bonspiel.js';
 const starLabel = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+export function broadcastStats(stats) {
+  const pct = n => n === null ? '—' : `${n}%`;
+  return `<section class="broadcast-stats" aria-label="Match shooting statistics"><div class="stats-heading">Shooting % <span>MATCH ANALYTICS</span></div><div class="stats-teams">${[0, 1].map(team => {
+    const t = summarizeTeamStats(stats, team);
+    return `<div class="stats-team ${team === 0 ? 'foxes' : 'herons'}"><div><span>${team === 0 ? 'Foxes' : 'Herons'}</span><strong>${pct(t.shootingPct)}</strong></div><small>Draws ${pct(t.drawPct)} · Takeouts ${pct(t.takeoutPct)}</small><small>Hammer ${t.hammerConversions}/${t.hammerEnds} · Steals ${t.steals}</small></div>`;
+  }).join('')}</div></section>`;
+}
 export function endExplanation(m) {
   const s = m.summary, last = m.history.at(-1), name = t => t === 0 ? 'Foxes' : 'Herons';
   if (!s || !last) return '';
@@ -47,7 +56,7 @@ export function createMenus(dispatch) {
     const locked = replaying || app.screen !== 'game' || m.phase !== 'aim' || ai;
     const t = TEAMS[m.current];
     panel.classList.toggle('drill-mode', !!drill);
-    set('turn-label', picker ? 'CLUB DRILLS / PICKER' : drill ? `CLUB DRILL ${app.drill.index + 1} / ${DRILLS.length}` : review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
+    set('turn-label', picker ? 'CLUB DRILLS / PICKER' : drill ? `CLUB DRILL ${app.drill.index + 1} / ${DRILLS.length}` : app.bonspiel ? `BONSPIEL · ${BONSPIEL_ROUNDS[app.bonspiel.round].name.toUpperCase()}` : review ? 'DISTANCES CONFIRMED' : app.screen === 'start' ? 'NIGHT SHEET PREVIEW' : rolling ? (app.sweeping ? 'BRUSHING THE PEBBLE' : 'STONE ON THE ICE') : ai && app.screen === 'game' ? 'THE CLUB SKIP IS THINKING' : 'YOUR DELIVERY');
     set('team-label', picker ? 'Choose a drill' : drill ? drill.name : review ? m.phase === 'finished' ? 'Match complete' : `End ${m.end} complete` : t.name);
     document.getElementById('team-label').style.color = t.light;
     set('stone-label', picker ? `${DRILLS.length} CHALLENGES · SAVED BEST STARS` : drill ? `${review ? 'SHOT COMPLETE' : 'ONE FOXES DELIVERY'} · HAMMER` : review ? '16 STONES DELIVERED · REVIEW THE HOUSE' : `${rolling ? 'Stone' : 'Next stone'} ${Math.min(8, m.used[m.current] + (rolling ? 0 : 1))} of 8 · ${m.hammer === m.current ? 'Hammer' : 'No hammer'}`);
@@ -81,7 +90,16 @@ export function createMenus(dispatch) {
     set('feedback', currentFeedback(app));
     document.getElementById('feedback').title = currentFeedback(app);
     document.getElementById('last-delivery').hidden = replaying || rolling || review || app.screen !== 'game' || !app.report;
-    set('last-delivery', app.report?.brief ?? '');
+    const lastDelivery = document.getElementById('last-delivery');
+    const brief = app.report?.brief ?? '';
+    if (lastDelivery.dataset?.brief !== brief) {
+      set('last-delivery', brief);
+      if (app.report?.grade) {
+        const grade = app.report.grade;
+        lastDelivery.innerHTML = `Last: <span class="shot-grade">${grade.pct}%</span> ${grade.label} · brush ${m.sweepTime.toFixed(1)}s`;
+      }
+      if (lastDelivery.dataset) lastDelivery.dataset.brief = brief;
+    }
     document.getElementById('last-delivery').title = app.report?.text ?? '';
     panel.classList.toggle('sweeping', app.sweeping);
     set('speed', `Pace ${app.speed === 5 ? '1' : app.speed === 8 ? '1.6' : '2.4'}×`);
@@ -91,7 +109,7 @@ export function createMenus(dispatch) {
     document.getElementById('measure').classList.toggle('selected', app.measure);
     set('pause', app.screen === 'pause' ? 'Resume ▷' : 'Pause Ⅱ');
     const type = replaying ? '' : app.screen !== 'game' ? app.screen : ['end', 'finished'].includes(m.phase) ? m.phase : '';
-    const key = `${type}:${app.settings.mode}:${app.settings.iceSheetId}:${app.settings.rivalSkipId}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}:${app.drill?.index}:${app.drill?.attempts}:${app.drill?.result?.stars}:${app.bestStars?.join(',')}`;
+    const key = `${type}:${app.settings.mode}:${app.settings.iceSheetId}:${app.settings.rivalSkipId}:${app.settings.ends}:${app.settings.difficulty}:${app.settings.hammer}:${m.history.length}:${m.phase}:${replaying}:${!!app.replay?.available}:${app.drill?.index}:${app.drill?.attempts}:${app.drill?.result?.stars}:${app.bestStars?.join(',')}:${app.bonspiel?.round}:${app.bonspielProgress?.round}:${app.bonspielProgress?.champion}`;
     if (key === menuKey) return;
     menuKey = key;
     menu.hidden = !type; menu.className = `menu ${type}`;
@@ -112,6 +130,7 @@ export function createMenus(dispatch) {
         <span class="row-label">FIRST HAMMER / LAST STONE</span><div class="row">${TEAMS.map((team, i) => `<button data-action="hammer" data-value="${i}" class="${(app.settings.hammer ?? 0) === i ? 'selected' : ''}">${team.name}</button>`).join('')}</div>
         <div class="row start-row"><button class="primary" data-action="start">Step onto the ice  ↵</button><button data-action="help">How to play</button></div>
         <div class="row club-entry"><button data-action="drill-picker">Club drills <span>· ${DRILLS.length} one-stone challenges →</span></button></div>
+        <div class="row cup-entry"><button data-action="bonspiel-start">Alpine Bonspiel Cup <span>${app.bonspielProgress?.champion ? 'Champion · Play again →' : `${getBonspielRound(app.bonspielProgress).name} · ${(app.bonspielProgress?.round ?? 0) + 1}/3 →`}</span></button></div>
         <p class="fine">${app.settings.mode === 'solo' ? `You lead the Ember Foxes · ${app.settings.hammer === 1 ? 'Herons deliver last.' : 'first hammer is yours.'}` : `${TEAMS[app.settings.hammer ?? 0].name} deliver last. Share the controls.`}</p>`;
     } else if (type === 'drill-picker') {
       menu.innerHTML = `<div class="eyebrow">TACTICAL CLUB DRILLS / ONE STONE EACH</div><h1>Make the shot that matters.</h1>
@@ -152,14 +171,18 @@ export function createMenus(dispatch) {
       const heading = finished ? `${TEAMS[winner].short} win the night.` : s.team === null ? 'A blank on the board.' : `${s.points} for the ${TEAMS[s.team].name}.`;
       const steal = s.team !== null && s.team !== last.hammer;
       const ranks = [0, 0];
-      menu.innerHTML = `<div class="eyebrow">${finished ? 'MATCH COMPLETE' : `END ${m.end} · ${steal ? 'A STEAL' : s.points ? 'SCORE CONFIRMED' : 'BLANK END'}`}</div><h1 class="summary-title">${heading}</h1>
+      const cup = app.bonspiel;
+      const cupLabel = winner !== 0 ? 'Retry Round' : cup?.round === 2 ? 'Bonspiel Champion!' : cup?.round === 0 ? 'Advance to Semifinal' : 'Advance to Final';
+      const action = finished ? cup ? cup.round === 2 && winner === 0 ? 'home' : 'bonspiel-next' : 'rematch' : 'next';
+      menu.innerHTML = `<div class="eyebrow">${cup ? `BONSPIEL · ${BONSPIEL_ROUNDS[cup.round].name.toUpperCase()} · ` : ''}${finished ? 'MATCH COMPLETE' : `END ${m.end} · ${steal ? 'A STEAL' : s.points ? 'SCORE CONFIRMED' : 'BLANK END'}`}</div><h1 class="summary-title">${finished && cup?.round === 2 && winner === 0 ? 'Bonspiel Champion!' : heading}</h1>
         ${finished ? `<p class="final-score">FINAL SCORE ${m.totals[0]} — ${m.totals[1]}</p>` : ''}
-        <div class="hammer-pair"><div>THIS END’S HAMMER <strong>${TEAMS[last.hammer].name}</strong></div><div>${finished ? 'NEXT MATCH / FIRST HAMMER' : 'NEXT END’S HAMMER'} <strong>${TEAMS[finished ? app.settings.hammer ?? 0 : last.nextHammer].name}</strong></div></div>
+        <div class="hammer-pair"><div>THIS END’S HAMMER <strong>${TEAMS[last.hammer].name}</strong></div><div>${finished ? 'NEXT MATCH / FIRST HAMMER' : 'NEXT END’S HAMMER'} <strong>${TEAMS[finished ? cup ? 0 : app.settings.hammer ?? 0 : last.nextHammer].name}</strong></div></div>
+        ${broadcastStats(m.stats)}
         <div class="distance-heading">DISTANCE TO BUTTON <span>GOLD = SCORING</span></div>
         <div class="distance-grid">${s.ranked.map(stone => `<div class="distance-row"><span><i style="background:${TEAMS[stone.team].color}"></i>${TEAMS[stone.team].short} #${++ranks[stone.team]}</span><span class="${s.scoring.includes(stone.id) ? 'scoring' : ''}">${stone.distance.toFixed(2)} m</span></div>`).join('')}</div>
         ${!s.ranked.length ? '<p class="intro">No stones biting the house. Hammer is retained.</p>' : ''}
         <p class="end-explanation">${endExplanation(m)}</p>
-        <div class="summary-actions"><button class="primary" data-action="${finished ? 'rematch' : 'next'}">${finished ? 'Play the rematch' : 'Sweep a fresh end'} ↵</button>
+        <div class="summary-actions"><button class="primary" data-action="${action}">${finished ? cup ? cupLabel : 'Play the rematch' : 'Sweep a fresh end'} ↵</button>
         ${app.replay?.available ? '<button data-action="replay" class="summary-replay">Replay last shot · B</button>' : ''}</div>`;
     }
   }

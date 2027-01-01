@@ -10,6 +10,8 @@ import * as telemetry from '../game/src/shot-telemetry.js';
 import * as tactics from '../game/src/tactical-forecast.js';
 import * as replay from '../game/src/shot-replay.js';
 import * as drills from '../game/src/tactical-drills.js';
+import * as bonspiel from '../game/src/bonspiel.js';
+import * as stats from '../game/src/match-stats.js';
 import { inHouse, scoreEnd } from '../game/src/curling-rules.js';
 import { createRandom } from '../game/src/random.js';
 import { createSweepEffects } from '../game/src/sweep-effects.js';
@@ -150,7 +152,7 @@ function harness(storage = memoryStorage(), blocked = false, search = '') {
   const elements = dom(), window = {};
   Object.defineProperty(window, 'localStorage', { get() { if (blocked) throw Error('denied'); return storage; } });
   const context = { ...config, ...delivery, ...match, ...telemetry, ...tactics, ...replay, ...drills,
-    createRandom, createSweepEffects, createDeliverySounds, slideState, stageShot, URLSearchParams,
+    createRandom, createSweepEffects, createDeliverySounds, slideState, stageShot, URLSearchParams, ...bonspiel, ...stats,
     window, location: { search }, performance: { now: () => 0 },
     document: { getElementById: elements.get, addEventListener() {}, documentElement: { dataset: {} } },
     requestAnimationFrame(fn) { callback = fn; },

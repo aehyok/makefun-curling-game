@@ -6,6 +6,7 @@ import { scoreEnd, nextHammer } from './curling-rules.js';
 import { createRandom } from './random.js';
 import { beginTelemetry, sampleTelemetry, updateTelemetry, deliveryReport } from './shot-telemetry.js';
 import { DRILLS, createDrillMatch, drillAdvice } from './tactical-drills.js';
+import { createMatchStats, recordEndStats } from './match-stats.js';
 export function stageShot(app, name, seed) {
   if (name === 'drill') {
     app.match = createDrillMatch(1); app.aim = drillAdvice(1);
@@ -69,6 +70,17 @@ export function stageShot(app, name, seed) {
     m.summary = scoreEnd(m.stones);
     if (m.summary.team !== null) m.totals[m.summary.team] += m.summary.points;
     m.history.push({ end: 3, hammer: m.hammer, team: m.summary.team, points: m.summary.points, nextHammer: nextHammer(m.hammer, m.summary) });
+    if (name === 'end') {
+      // Editorial three-end analytics: 24 deliveries each, all sums on the 25% grading scale.
+      // Herons converted first hammer; Foxes converted second hammer, then stole the third.
+      m.history[0].hammer = 1;
+      m.stats = createMatchStats();
+      Object.assign(m.stats.teams[0], { shots: 24, pctSum: 2100,
+        draws: 12, drawPctSum: 1100, guards: 6, guardPctSum: 500, takeouts: 6, takeoutPctSum: 500 });
+      Object.assign(m.stats.teams[1], { shots: 24, pctSum: 1900,
+        draws: 12, drawPctSum: 1000, guards: 6, guardPctSum: 450, takeouts: 6, takeoutPctSum: 450 });
+      for (const end of m.history) m.stats = recordEndStats(m.stats, end, end.hammer);
+    }
     app.measure = true;
   }
 }

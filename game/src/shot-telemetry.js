@@ -3,6 +3,7 @@ import { ICE } from './config.js';
 import { cloneStones, moving, speedOf, stepPhysics } from './ice-physics.js';
 import { scoreEnd } from './curling-rules.js';
 import { forecastOutcome, scoreLabel, signedScore } from './tactical-forecast.js';
+import { formatShotGrade } from './match-stats.js';
 export function projectRest(stones, id, brushSeconds = 0, sheetId) {
   const copy = cloneStones(stones), path = [];
   const initial = copy.find(s => s.id === id);
@@ -58,8 +59,9 @@ export function deliveryReport(t, m, result) {
   const stone = m.stones.find(s => s.id === t.id), score = scoreEnd(m.stones);
   const change = signedScore(score, t.team) - signedScore(t.beforeScore, t.team);
   const outcome = result.violation ? 'FGZ foul' : !stone?.active ? stone?.reason || 'Out' : stone.touched ? 'Hit at rest' : 'At rest';
-  return { outcome, impacts: t.impacts, brushing: m.sweepTime, score, change,
-    text: `${outcome} · ${t.impacts} hits · brush ${m.sweepTime.toFixed(1)}s. ${scoreLabel(score)}.`,
-    brief: `Last: ${t.impacts} hits · brush ${m.sweepTime.toFixed(1)}s · ${scoreLabel(score)}` };
+  const grade = result.grade ? { ...result.grade } : null;
+  return { outcome, grade, impacts: t.impacts, brushing: m.sweepTime, score, change,
+    text: `${grade ? formatShotGrade(grade) + ' · ' : ''}${outcome} · ${t.impacts} hits · brush ${m.sweepTime.toFixed(1)}s. ${scoreLabel(score)}.`,
+    brief: `Last: ${grade ? formatShotGrade(grade) + ' · ' : ''}${t.impacts} hits · brush ${m.sweepTime.toFixed(1)}s · ${scoreLabel(score)}` };
 }
 export const carryLabel = t => !t || !t.brushing ? '0.0 m CARRY' : t.carry === null ? 'CARRY N/A · REMOVED' : `${t.carry >= 0 ? '+' : ''}${t.carry.toFixed(1)} m CARRY`;

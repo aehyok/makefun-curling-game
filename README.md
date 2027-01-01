@@ -49,6 +49,18 @@ The setup picker changes real physics, previews, AI simulations and live telemet
 
 Weight remains calibrated to Alpine: read the new sheet's carry and bend rather than assuming the same release reaches the same spot. The active sheet is engraved on the board. Solo rivals retain the separate Apprentice / Club / Veteran difficulty settings: **Maren Solberg · Club Skip** preserves balanced Club tactics; **Sora Takahashi · Guard Architect** values guards, freezes and protected steals; **Torsten Lind · Heavy Peeler** rewards actual removals; **Callum Reid · Bonspiel Veteran** protects hammer, executes more precise draws and refines extra candidates. Hot-seat disables the rival controls; rematches retain the selections.
 
+## Broadcast Shot-Grading & Match Analytics
+
+Every adjudicated delivery earns a 0 / 25 / 50 / 75 / 100 percent shot grade, using the World Curling scoring scale with automatic draw, guard and takeout criteria. FGZ fouls and hogged stones earn zero; hit-and-stick, useful removals and scoring improvements reward a plan. The last-delivery card carries a compact percentage badge. End and Match Complete overlays compare Foxes / Herons Shooting %, Draws %, Takeouts %, hammer conversions and steals across the match. Analytics never change physics or scoring.
+
+The Skip's Broom Ice Target marks your aimed line directly on the ice, tilted with CW / CCW turn. Ask Skip highlights it with a warm gold halo and a SKIP'S BROOM tag; adjusting the line clears that advice highlight.
+
+## 3-Match Alpine Bonspiel Cup
+
+Choose Alpine Bonspiel Cup below Club drills: beat Maren Solberg on Alpine (4 ends, Club), Sora Takahashi on Keen (4 ends, Club), then Callum Reid on Bonspiel Swing (6 ends, Veteran). Round badges follow play and summaries; wins unlock the next round, losses offer Retry Round, and the final win crowns the Bonspiel Champion. Ties use normal extra ends. Progress saves locally when a match ends, survives reloads, and remains playable if storage is corrupt or blocked. Cup matches always use solo play and Foxes first hammer, without changing your normal setup or drill stars. Champion status stays on setup until you choose to play the Cup again.
+
+The pure `match-stats.js` and `bonspiel.js` modules own grading / averages and validated Cup progression / persistence respectively. `window.__emberfrost.snapshot()` includes detached team-stat summaries and Cup progress for offline verification.
+
 ## Tactical Club drills
 
 Choose **Club drills** on the setup screen for eight single-player, one-stone challenges in a compact two-column picker. Lessons always use baseline Alpine ice so their proven lines remain reproducible:

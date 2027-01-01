@@ -12,6 +12,8 @@ import * as telemetry from '../game/src/shot-telemetry.js';
 import * as tactics from '../game/src/tactical-forecast.js';
 import * as replay from '../game/src/shot-replay.js';
 import * as drills from '../game/src/tactical-drills.js';
+import * as bonspiel from '../game/src/bonspiel.js';
+import * as stats from '../game/src/match-stats.js';
 import * as sounds from '../game/src/delivery-sounds.js';
 import * as overlays from '../game/src/forecast-overlay.js';
 import { createRandom } from '../game/src/random.js';
@@ -240,7 +242,7 @@ test('docs retain three badges and cover every shipped module and new controls; 
 function harness() {
   const d = dom(), events = []; let frame, now = 0;
   const context = { ...config, ...physics, ...delivery, ...match, ...ai, ...telemetry, ...tactics, ...replay, ...sounds, ...drills,
-    URLSearchParams, createRandom, createSweepEffects, performance: { now: () => 0 }, location: { search: '' },
+    URLSearchParams, createRandom, createSweepEffects, ...bonspiel, ...stats, performance: { now: () => 0 }, location: { search: '' },
     window: {}, document: d.document, requestAnimationFrame(fn) { frame = fn; },
     createInput: () => ({ reset() {}, sweeping: () => false }), createRenderer: () => ({ draw() {} }), createMenus: () => ({ update() {} }),
     createAudio: () => ({ muted: true, unlock() { events.push(['unlock']); }, click() { events.push(['click']); },

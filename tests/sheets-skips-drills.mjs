@@ -11,6 +11,8 @@ import * as telemetry from '../game/src/shot-telemetry.js';
 import * as tactics from '../game/src/tactical-forecast.js';
 import * as replay from '../game/src/shot-replay.js';
 import * as drills from '../game/src/tactical-drills.js';
+import * as bonspiel from '../game/src/bonspiel.js';
+import * as stats from '../game/src/match-stats.js';
 import * as ai from '../game/src/skip-ai.js';
 import { ICE_SHEETS, DEFAULT_SHEET_ID, getIceSheet } from '../game/src/ice-sheets.js';
 import { RIVAL_SKIPS, DEFAULT_SKIP_ID, getRivalSkip } from '../game/src/rival-skips.js';
@@ -208,7 +210,7 @@ function harness() {
     return elements.get(id);
   };
   const context = { ...config, ...delivery, ...match, ...telemetry, ...tactics, ...replay, ...drills, ...ai,
-    createRandom, createSweepEffects, createDeliverySounds, slideState, stageShot, URLSearchParams,
+    createRandom, createSweepEffects, createDeliverySounds, slideState, stageShot, URLSearchParams, ...bonspiel, ...stats,
     window: {}, location: { search: '' }, performance: { now: () => 0 },
     document: { getElementById: get, addEventListener() {}, documentElement: { dataset: {} } },
     requestAnimationFrame(fn) { callback = fn; },
