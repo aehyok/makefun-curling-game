@@ -72,10 +72,11 @@ function drawInset(c, m) {
   }
   c.restore(); circle(c, x, y, 61, null, '#b29962', 1.5);
   label(c, score.points ? `${TEAMS[score.team].short} LIE ${score.points}` : 'OPEN HOUSE', 1126, 576, 12, score.points ? TEAMS[score.team].light : '#c0d3c7');
+  const ranks = [0, 0];
   for (let i = 0; i < Math.min(3, score.ranked.length); i++) {
     const s = score.ranked[i], py = 602 + i * 25;
     circle(c, 1129, py - 4, 4, TEAMS[s.team].color);
-    label(c, `#${s.number}  ${s.distance.toFixed(2)} m`, 1139, py, 12, score.scoring.includes(s.id) ? '#ffe0a0' : '#b6ccc1');
+    label(c, `#${++ranks[s.team]}  ${s.distance.toFixed(2)} m`, 1139, py, 12, score.scoring.includes(s.id) ? '#ffe0a0' : '#b6ccc1');
   }
   if (!score.ranked.length) text(c, 'Bite the house', 1126, 603, 12, '#a8c1b5');
   roundRect(c, 1004, 658, 98, 18, 9, '#10252be0', '#526b65');

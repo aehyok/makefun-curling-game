@@ -56,7 +56,8 @@ export function createRinkRenderer(seed) {
     const x = 52 + random() * 900;
     line(c, x, y, Math.min(962, x + 30 + random() * 140), y + Math.sin(i) * 1.7, '#b38b4e20', 0.6);
   }
-  for (const x of [56, 182, 308, 434, 560, 686, 812, 956]) for (const y of [181, 602]) circle(c, x, y, 2, '#bd9d64', '#30261e');
+  for (const x of [56, 182, 610, 956]) circle(c, x, 181, 2, '#bd9d64', '#30261e');
+  for (const x of [56, 320, 500, 956]) circle(c, x, 602, 2, '#bd9d64', '#30261e');
   const frost = c.createLinearGradient(66, iceTop, 800, iceBottom);
   frost.addColorStop(0, '#bdd6d4'); frost.addColorStop(0.4, '#e0ebe4'); frost.addColorStop(1, '#c0d7d9');
   c.fillStyle = frost; c.fillRect(66, iceTop, 882, iceBottom - iceTop);
@@ -79,7 +80,7 @@ export function createRinkRenderer(seed) {
   label(c, 'E M B E R F R O S T   /   A L P I N E   I C E   C L U B', 420, 184, 10, '#d3b580', 'center');
   label(c, 'SHEET 01', 830, 184, 11, '#d3b580', 'center');
   for (const [y, label] of [[ICE.hog, 'HOG LINE'], [ICE.tee, 'TEE'], [ICE.back, 'BACK LINE']]) {
-    const p = toSheet(0, y); text(c, label, p.x, 625, 11, '#bed1c4', 'center', 'Arial', 'bold');
+    const p = toSheet(0, y); text(c, label, p.x, 605, 11, '#e3c794', 'center', 'Arial', 'bold');
   }
 
   lantern(c, 64, 156); lantern(c, 948, 156);
@@ -169,6 +170,10 @@ function drawOverview(c, app) {
   c.fillStyle = '#bad2cf'; c.fillRect(ox, top, ICE.length * scale, ICE.halfWidth * 2 * scale);
   drawHouse(c, ox + ICE.tee * scale, oy, scale);
   for (const y of [ICE.nearHog, ICE.hog, ICE.back]) line(c, ox + y * scale, top, ox + y * scale, oy + ICE.halfWidth * scale, y === ICE.back ? '#657f82' : '#a9584d', 1);
+  for (const y of [ICE.hog, ICE.tee, ICE.back]) {
+    const x = ox + y * scale, bottom = oy + ICE.halfWidth * scale;
+    line(c, x, bottom - 5, x, bottom, '#8a693e', 1);
+  }
   line(c, ox, oy, ox + ICE.length * scale, oy, '#6c919055', 0.7);
   const left = ox + VIEW.startY * scale;
   c.fillStyle = '#efc27d15'; c.fillRect(left, top, (ICE.length - VIEW.startY) * scale, ICE.halfWidth * 2 * scale);
@@ -185,6 +190,19 @@ function drawOverview(c, app) {
   label(c, m.phase === 'rolling' && live ? `${live.speed.toFixed(2)} m/s · ${live.distance.toFixed(1)} m` : 'TACTICAL VIEW ↗', 942, 675, 11, COLORS.gold, 'right');
 }
 function drawLiveForecast(c, telemetry) {
+  if (telemetry.brushing > 0.15 && telemetry.baseline?.path?.length) {
+    // The original release, not today's stop-brushing forecast: reveal the line brushing changed.
+    c.save(); c.beginPath();
+    c.rect(66, VIEW.originY - ICE.halfWidth * VIEW.scale, 882, ICE.halfWidth * 2 * VIEW.scale); c.clip();
+    c.setLineDash([4, 5]); c.beginPath();
+    telemetry.baseline.path.forEach((p, i) => { const q = toSheet(p.x, p.y); if (i) c.lineTo(q.x, q.y); else c.moveTo(q.x, q.y); });
+    c.strokeStyle = '#b07d3a'; c.lineWidth = 1.75; c.stroke(); c.setLineDash([]);
+    if (telemetry.baseline.stone) {
+      const p = toSheet(telemetry.baseline.stone.x, telemetry.baseline.stone.y);
+      circle(c, p.x, p.y, 11, null, '#b07d3a90', 1.25);
+    }
+    c.restore();
+  }
   for (const [i, projection] of [telemetry.dry, telemetry.brushed].entries()) {
     const color = i ? FORECAST_COLORS.brushed : FORECAST_COLORS.dry;
     c.save(); c.setLineDash([3, 5]); c.beginPath();

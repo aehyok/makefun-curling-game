@@ -12,6 +12,10 @@ export function annotationObstacles(app, includeHouse = true) {
   obstacles.push({ x: 74, y: 201, w: 390, h: 44 });
   if (app.match.delivered < 5) obstacles.push({ x: 74, y: 242, w: 340, h: 42 });
   for (const p of app.effects?.trail ?? []) obstacles.push(around(toSheet(p.x, p.y), 28));
+  if (app.telemetry?.brushing > 0.15 && app.telemetry.baseline?.stone) {
+    const s = app.telemetry.baseline.stone;
+    obstacles.push(around(toSheet(s.x, s.y), 19));
+  }
   const active = app.match.stones.find(s => s.id === app.match.activeId);
   if (app.sweeping && active?.active) {
     const p = toSheet(active.x, active.y);
@@ -82,6 +86,7 @@ export function drawForecastCard(c, app) {
     label(c, shortKind(outcome), p.x + 169, y, 11, outcome.warning ? '#ffd098' : '#b9d0c7');
     label(c, `${scoreLabel(outcome.score)} · ${outcome.removed} out`, p.x + p.w - 14, y, 12, color, 'right');
   });
-  label(c, live ? 'Rings mark projected rest · shared ice physics' : hammerStrategy(app.match), p.x + 14, p.y + 84, 11, '#dfc793');
+  const ghost = live && app.telemetry?.brushing > 0.15;
+  label(c, live ? ghost ? 'Amber = unswept curl · rings = rest · shared physics' : 'Rings mark projected rest · shared ice physics' : hammerStrategy(app.match), p.x + 14, p.y + 84, 11, '#dfc793');
   c.restore();
 }

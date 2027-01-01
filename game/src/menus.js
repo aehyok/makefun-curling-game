@@ -114,13 +114,14 @@ export function createMenus(dispatch) {
       const s = m.summary, finished = type === 'finished';
       const last = m.history.at(-1);
       const winner = m.totals[0] > m.totals[1] ? 0 : 1;
-      const heading = finished ? `${TEAMS[winner].short} win the night.` : s.team === null ? 'A blank on the board.' : `${s.points} for the ${TEAMS[s.team].short.toLowerCase()}.`;
+      const heading = finished ? `${TEAMS[winner].short} win the night.` : s.team === null ? 'A blank on the board.' : `${s.points} for the ${TEAMS[s.team].name}.`;
       const steal = s.team !== null && s.team !== last.hammer;
+      const ranks = [0, 0];
       menu.innerHTML = `<div class="eyebrow">${finished ? 'MATCH COMPLETE' : `END ${m.end} · ${steal ? 'A STEAL' : s.points ? 'SCORE CONFIRMED' : 'BLANK END'}`}</div><h1 class="summary-title">${heading}</h1>
         ${finished ? `<p class="final-score">FINAL SCORE ${m.totals[0]} — ${m.totals[1]}</p>` : ''}
         <div class="hammer-pair"><div>THIS END’S HAMMER <strong>${TEAMS[last.hammer].name}</strong></div><div>${finished ? 'NEXT MATCH / FIRST HAMMER' : 'NEXT END’S HAMMER'} <strong>${TEAMS[finished ? app.settings.hammer ?? 0 : last.nextHammer].name}</strong></div></div>
         <div class="distance-heading">DISTANCE TO BUTTON <span>GOLD = SCORING</span></div>
-        <div class="distance-grid">${s.ranked.map(stone => `<div class="distance-row"><span><i style="background:${TEAMS[stone.team].color}"></i>${TEAMS[stone.team].short} #${stone.number}</span><span class="${s.scoring.includes(stone.id) ? 'scoring' : ''}">${stone.distance.toFixed(2)} m</span></div>`).join('')}</div>
+        <div class="distance-grid">${s.ranked.map(stone => `<div class="distance-row"><span><i style="background:${TEAMS[stone.team].color}"></i>${TEAMS[stone.team].short} #${++ranks[stone.team]}</span><span class="${s.scoring.includes(stone.id) ? 'scoring' : ''}">${stone.distance.toFixed(2)} m</span></div>`).join('')}</div>
         ${!s.ranked.length ? '<p class="intro">No stones biting the house. Hammer is retained.</p>' : ''}
         <p class="end-explanation">${endExplanation(m)}</p>
         <div class="summary-actions"><button class="primary" data-action="${finished ? 'rematch' : 'next'}">${finished ? 'Play the rematch' : 'Sweep a fresh end'} ↵</button>
